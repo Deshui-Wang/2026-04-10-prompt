@@ -1,0 +1,1008 @@
+<template>
+  <div class="workbench-pro">
+    <!-- 专业工具栏 -->
+    <div class="pro-toolbar">
+      <div class="toolbar-left">
+        <el-button-group>
+          <el-button @click="handleNew" size="default">
+            <el-icon><DocumentAdd /></el-icon>
+            新建
+          </el-button>
+          <el-button @click="handleOpen" size="default">
+            <el-icon><FolderOpened /></el-icon>
+            打开
+          </el-button>
+          <el-button @click="handleSave" size="default">
+            <el-icon><Document /></el-icon>
+            保存
+          </el-button>
+        </el-button-group>
+        
+        <el-divider direction="vertical" />
+        
+        <el-button type="primary" @click="handleCommit" size="default">
+          <el-icon><Upload /></el-icon>
+          Commit
+        </el-button>
+        
+        <el-button @click="analyzePrompt" size="default">
+          <el-icon><DataAnalysis /></el-icon>
+          分析
+        </el-button>
+        
+        <el-button @click="optimizePrompt" size="default">
+          <el-icon><MagicStick /></el-icon>
+          优化建议
+        </el-button>
+      </div>
+      
+      <div class="toolbar-right">
+        <el-select v-model="currentVersion" size="default" style="width: 150px">
+          <el-option v-for="v in versions" :key="v.id" :label="v.label" :value="v.id" />
+        </el-select>
+        
+        <el-button @click="showVersionHistory = true" size="default">
+          <el-icon><Clock /></el-icon>
+          历史
+        </el-button>
+      </div>
+    </div>
+
+    <!-- 三栏IDE布局 -->
+    <div class="ide-container">
+      <!-- 左侧面板：框架库和示例管理 -->
+      <div class="ide-left-panel" :style="{ width: leftPanelWidth + 'px' }">
+        <el-tabs v-model="leftActiveTab" class="left-tabs">
+          <!-- 框架模板库 -->
+          <el-tab-pane label="框架库" name="frameworks">
+            <div class="frameworks-panel">
+              <el-input
+                v-model="frameworkSearch"
+                placeholder="搜索框架..."
+                size="small"
+                clearable
+                style="margin-bottom: 12px"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+              
+              <el-scrollbar height="calc(100vh - 240px)">
+                <div class="framework-list">
+                  <div
+                    v-for="fw in filteredFrameworks"
+                    :key="fw.id"
+                    class="framework-card"
+                    @click="selectFramework(fw)"
+                  >
+                    <div class="fw-header">
+                      <div class="fw-icon" :style="{ background: fw.color }">
+                        <el-icon><component :is="fw.icon" /></el-icon>
+                      </div>
+                      <div class="fw-info">
+                        <div class="fw-name">{{ fw.name }}</div>
+                        <el-tag size="small" :type="fw.type">{{ fw.category }}</el-tag>
+                      </div>
+                    </div>
+                    <div class="fw-desc">{{ fw.description }}</div>
+                    <div class="fw-features">
+                      <el-tag
+                        v-for="tag in fw.tags"
+                        :key="tag"
+                        size="small"
+                        effect="plain"
+                      >
+                        {{ tag }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
+              </el-scrollbar>
+            </div>
+          </el-tab-pane>
+          
+          <!-- 示例管理器 -->
+          <el-tab-pane label="示例库" name="examples">
+            <div class="examples-panel">
+              <div class="examples-header">
+                <el-button size="small" type="primary" @click="showAddExampleDialog = true">
+                  <el-icon><Plus /></el-icon>
+                  添加示例
+                </el-button>
+                <el-select v-model="exampleType" size="small" style="width: 120px">
+                  <el-option label="全部" value="all" />
+                  <el-option label="Few-Shot" value="few-shot" />
+                  <el-option label="One-Shot" value="one-shot" />
+                  <el-option label="Zero-Shot" value="zero-shot" />
+                </el-select>
+              </div>
+              
+              <el-scrollbar height="calc(100vh - 280px)">
+                <div class="example-list">
+                  <div
+                    v-for="ex in filteredExamples"
+                    :key="ex.id"
+                    class="example-item"
+                  >
+                    <div class="ex-header">
+                      <el-tag :type="getExampleTypeColor(ex.type)" size="small">
+                        {{ ex.type }}
+                      </el-tag>
+                      <el-dropdown trigger="click">
+                        <el-icon class="ex-more"><MoreFilled /></el-icon>
+                        <template #dropdown>
+                          <el-dropdown-menu>
+                            <el-dropdown-item @click="insertExample(ex)">
+                              <el-icon><DocumentAdd /></el-icon>
+                              插入编辑器
+                            </el-dropdown-item>
+                            <el-dropdown-item @click="editExample(ex)">
+                              <el-icon><Edit /></el-icon>
+                              编辑
+                            </el-dropdown-item>
+                            <el-dropdown-item divided @click="deleteExample(ex)">
+                              <el-icon><Delete /></el-icon>
+                              删除
+                            </el-dropdown-item>
+                          </el-dropdown-menu>
+                        </template>
+                      </el-dropdown>
+                    </div>
+                    <div class="ex-content">
+                      <div class="ex-input"><strong>Input:</strong> {{ ex.input }}</div>
+                      <div class="ex-output"><strong>Output:</strong> {{ ex.output }}</div>
+                    </div>
+                  </div>
+                </div>
+              </el-scrollbar>
+            </div>
+          </el-tab-pane>
+          
+          <!-- 提示词片段 -->
+          <el-tab-pane label="片段" name="snippets">
+            <div class="snippets-panel">
+              <el-button size="small" type="primary" style="width: 100%; margin-bottom: 12px">
+                <el-icon><Plus /></el-icon>
+                保存片段
+              </el-button>
+              
+              <el-scrollbar height="calc(100vh - 280px)">
+                <div class="snippet-list">
+                  <div
+                    v-for="snippet in snippets"
+                    :key="snippet.id"
+                    class="snippet-item"
+                    @click="insertSnippet(snippet)"
+                  >
+                    <div class="snippet-name">{{ snippet.name }}</div>
+                    <div class="snippet-preview">{{ snippet.content }}</div>
+                  </div>
+                </div>
+              </el-scrollbar>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+      
+      <!-- 拖拽分隔条 -->
+      <div class="resize-handle" @mousedown="startResize"></div>
+      
+      <!-- 中间编辑区 -->
+      <div class="ide-center">
+        <div class="editor-tabs">
+          <div class="tab-item active">
+            <el-icon><Edit /></el-icon>
+            <span>{{ promptName || '未命名提示词' }}</span>
+            <el-icon class="tab-close"><Close /></el-icon>
+          </div>
+        </div>
+        
+        <div class="editor-container">
+          <div class="editor-meta">
+            <el-form :model="promptForm" label-position="top" class="meta-form">
+              <el-form-item label="提示词名称">
+                <el-input v-model="promptForm.name" placeholder="输入提示词名称" />
+              </el-form-item>
+              
+              <el-row :gutter="16">
+                <el-col :span="12">
+                  <el-form-item label="分类">
+                    <el-select v-model="promptForm.category" placeholder="选择分类">
+                      <el-option label="写作" value="writing" />
+                      <el-option label="开发" value="development" />
+                      <el-option label="营销" value="marketing" />
+                      <el-option label="分析" value="analysis" />
+                    </el-select>
+                  </el-form-item>
+                </el-col>
+                <el-col :span="12">
+                  <el-form-item label="标签">
+                    <el-select v-model="promptForm.tags" multiple placeholder="添加标签">
+                      <el-option label="AI" value="ai" />
+                      <el-option label="自动化" value="automation" />
+                      <el-option label="创意" value="creative" />
+                    </el-select>
+                  </el-form-item>
+                </el-col>
+              </el-row>
+            </el-form>
+          </div>
+          
+          <div class="editor-content">
+            <div class="editor-header">
+              <span>提示词内容</span>
+              <div class="editor-actions">
+                <el-button size="small" link @click="formatContent">
+                  <el-icon><MagicStick /></el-icon>
+                  格式化
+                </el-button>
+                <el-button size="small" link @click="detectVariables">
+                  <el-icon><Search /></el-icon>
+                  检测变量
+                </el-button>
+              </div>
+            </div>
+            
+            <el-input
+              v-model="promptForm.content"
+              type="textarea"
+              :rows="20"
+              placeholder="在这里编写你的提示词...&#10;&#10;提示:&#10;- 使用 {{变量名}} 定义变量&#10;- 使用框架快捷键插入常用结构&#10;- Ctrl+S 保存，Ctrl+Enter 运行"
+              class="prompt-editor"
+              @keydown.ctrl.s.prevent="handleSave"
+              @keydown.ctrl.enter.prevent="handleRun"
+            />
+          </div>
+          
+          <div class="editor-variables" v-if="detectedVariables.length > 0">
+            <div class="variables-header">
+              <el-icon><Setting /></el-icon>
+              <span>检测到的变量 ({{ detectedVariables.length }})</span>
+            </div>
+            <div class="variables-list">
+              <el-tag
+                v-for="variable in detectedVariables"
+                :key="variable"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                {{ variable }}
+              </el-tag>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右栏：预览/运行 -->
+      <div class="ide-right">
+        <el-tabs v-model="activeRightTab" class="right-tabs">
+          <el-tab-pane label="预览" name="preview">
+            <div class="preview-panel">
+              <div class="preview-header">
+                <h4>渲染预览</h4>
+                <el-button size="small" @click="renderPreview">
+                  <el-icon><Refresh /></el-icon>
+                  刷新
+                </el-button>
+              </div>
+              <div class="preview-content">
+                <div class="preview-card">
+                  <div class="card-title">{{ promptForm.name || '未命名' }}</div>
+                  <div class="card-category">
+                    <el-tag size="small">{{ promptForm.category }}</el-tag>
+                  </div>
+                  <div class="card-content">
+                    {{ promptForm.content || '暂无内容' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </el-tab-pane>
+          
+          <el-tab-pane label="运行" name="run">
+            <div class="run-panel">
+              <div class="run-header">
+                <h4>测试运行</h4>
+                <el-button type="primary" size="small" @click="handleRun" :loading="running">
+                  <el-icon><CaretRight /></el-icon>
+                  {{ running ? '运行中...' : '运行' }}
+                </el-button>
+              </div>
+              
+              <div class="run-config">
+                <el-form label-width="80px" size="small">
+                  <el-form-item label="模型">
+                    <el-select v-model="runConfig.model">
+                      <el-option label="GPT-4" value="gpt-4" />
+                      <el-option label="GPT-3.5" value="gpt-3.5-turbo" />
+                      <el-option label="Claude 2" value="claude-2" />
+                    </el-select>
+                  </el-form-item>
+                  
+                  <el-form-item label="Temperature">
+                    <el-slider v-model="runConfig.temperature" :min="0" :max="2" :step="0.1" show-input />
+                  </el-form-item>
+                  
+                  <el-divider>变量输入</el-divider>
+                  
+                  <el-form-item
+                    v-for="variable in detectedVariables"
+                    :key="variable"
+                    :label="variable"
+                  >
+                    <el-input
+                      v-model="variableValues[variable]"
+                      :placeholder="`输入 ${variable} 的值`"
+                    />
+                  </el-form-item>
+                </el-form>
+              </div>
+              
+              <div class="run-output" v-if="runOutput">
+                <div class="output-header">
+                  <span>输出结果</span>
+                  <el-button size="small" link @click="copyOutput">
+                    <el-icon><DocumentCopy /></el-icon>
+                    复制
+                  </el-button>
+                </div>
+                <div class="output-content">
+                  {{ runOutput }}
+                </div>
+                <div class="output-meta">
+                  <span>Tokens: {{ runMeta.tokens }}</span>
+                  <span>耗时: {{ runMeta.duration }}ms</span>
+                </div>
+              </div>
+            </div>
+          </el-tab-pane>
+          
+          <el-tab-pane label="文档" name="docs">
+            <div class="docs-panel">
+              <el-scrollbar height="100%">
+                <div class="docs-content">
+                  <h3>使用指南</h3>
+                  <el-divider />
+                  
+                  <h4>框架说明</h4>
+                  <el-collapse>
+                    <el-collapse-item title="TASTE 框架" name="taste">
+                      <p><strong>Task</strong> - 定义任务</p>
+                      <p><strong>Action</strong> - 指定行动</p>
+                      <p><strong>Steps</strong> - 分解步骤</p>
+                      <p><strong>Tone</strong> - 设定语气</p>
+                      <p><strong>Examples</strong> - 提供示例</p>
+                    </el-collapse-item>
+                    
+                    <el-collapse-item title="5W1H 框架" name="5w1h">
+                      <p><strong>What</strong> - 做什么</p>
+                      <p><strong>Why</strong> - 为什么</p>
+                      <p><strong>When</strong> - 何时</p>
+                      <p><strong>Where</strong> - 何地</p>
+                      <p><strong>Who</strong> - 谁</p>
+                      <p><strong>How</strong> - 如何</p>
+                    </el-collapse-item>
+                  </el-collapse>
+                  
+                  <h4>快捷键</h4>
+                  <ul>
+                    <li><kbd>Ctrl</kbd> + <kbd>S</kbd> - 保存</li>
+                    <li><kbd>Ctrl</kbd> + <kbd>Enter</kbd> - 运行</li>
+                    <li><kbd>Ctrl</kbd> + <kbd>K</kbd> - 快捷命令</li>
+                  </ul>
+                </div>
+              </el-scrollbar>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
+      </div>
+    </div>
+
+    <!-- Commit 对话框 -->
+    <el-dialog v-model="showCommitDialog" title="提交版本" width="500px">
+      <el-form :model="commitForm" label-width="100px">
+        <el-form-item label="版本号">
+          <el-input v-model="commitForm.version" placeholder="v1.0.0" />
+        </el-form-item>
+        <el-form-item label="提交说明">
+          <el-input
+            v-model="commitForm.message"
+            type="textarea"
+            :rows="4"
+            placeholder="描述本次修改的内容..."
+          />
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-checkbox-group v-model="commitForm.tags">
+            <el-checkbox label="feature">新功能</el-checkbox>
+            <el-checkbox label="fix">修复</el-checkbox>
+            <el-checkbox label="optimization">优化</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showCommitDialog = false">取消</el-button>
+        <el-button type="primary" @click="confirmCommit">
+          <el-icon><Upload /></el-icon>
+          提交
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 版本历史 -->
+    <el-drawer v-model="showVersionHistory" title="版本历史" size="500px">
+      <el-timeline>
+        <el-timeline-item
+          v-for="version in versionHistory"
+          :key="version.id"
+          :timestamp="version.time"
+          :type="version.type"
+        >
+          <div class="version-item">
+            <div class="version-header">
+              <strong>{{ version.version }}</strong>
+              <el-tag size="small" v-for="tag in version.tags" :key="tag">{{ tag }}</el-tag>
+            </div>
+            <div class="version-message">{{ version.message }}</div>
+            <div class="version-actions">
+              <el-button size="small" link @click="restoreVersion(version)">
+                <el-icon><RefreshLeft /></el-icon>
+                恢复
+              </el-button>
+              <el-button size="small" link>
+                <el-icon><View /></el-icon>
+                查看
+              </el-button>
+            </div>
+          </div>
+        </el-timeline-item>
+      </el-timeline>
+    </el-drawer>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+
+const route = useRoute()
+
+const promptName = ref('')
+const activeRightTab = ref('preview')
+const running = ref(false)
+const showCommitDialog = ref(false)
+const showVersionHistory = ref(false)
+
+const promptForm = ref({
+  name: '',
+  category: '',
+  tags: [],
+  content: ''
+})
+
+const runConfig = ref({
+  model: 'gpt-3.5-turbo',
+  temperature: 0.7
+})
+
+const variableValues = ref({})
+const runOutput = ref('')
+const runMeta = ref({ tokens: 0, duration: 0 })
+
+const commitForm = ref({
+  version: '',
+  message: '',
+  tags: []
+})
+
+const currentVersion = ref('v1.0.0')
+const versions = ref([
+  { id: 'v1.0.0', label: 'v1.0.0 (current)' },
+  { id: 'v0.9.0', label: 'v0.9.0' },
+  { id: 'v0.8.0', label: 'v0.8.0' }
+])
+
+const versionHistory = ref([
+  {
+    id: 1,
+    version: 'v1.0.0',
+    message: '初始版本',
+    time: '2024-01-15 10:30',
+    type: 'primary',
+    tags: ['feature']
+  },
+  {
+    id: 2,
+    version: 'v0.9.0',
+    message: '添加变量支持',
+    time: '2024-01-14 15:20',
+    type: 'success',
+    tags: ['feature']
+  }
+])
+
+// 检测变量
+const detectedVariables = computed(() => {
+  const content = promptForm.value.content
+  const regex = /\{\{(\w+)\}\}/g
+  const variables = []
+  let match
+  while ((match = regex.exec(content)) !== null) {
+    if (!variables.includes(match[1])) {
+      variables.push(match[1])
+    }
+  }
+  return variables
+})
+
+// 框架模板
+const frameworks = {
+  taste: `# Task (任务定义)
+{{task}}
+
+# Action (执行动作)
+{{action}}
+
+# Steps (具体步骤)
+1. {{step1}}
+2. {{step2}}
+3. {{step3}}
+
+# Tone (语气风格)
+{{tone}}
+
+# Examples (示例)
+{{example}}`,
+  
+  '5w1h': `# What (做什么)
+{{what}}
+
+# Why (为什么)
+{{why}}
+
+# When (何时)
+{{when}}
+
+# Where (何地)
+{{where}}
+
+# Who (谁)
+{{who}}
+
+# How (如何)
+{{how}}`,
+  
+  cot: `让我们一步步思考这个问题：
+
+1. 首先，{{step1}}
+2. 然后，{{step2}}
+3. 接下来，{{step3}}
+4. 最后，{{step4}}
+
+因此，{{conclusion}}`,
+  
+  react: `Thought: {{thought}}
+Action: {{action}}
+Observation: {{observation}}
+... (重复以上步骤直到完成任务)`
+}
+
+const insertFramework = (command) => {
+  if (frameworks[command]) {
+    promptForm.value.content = frameworks[command]
+    ElMessage.success(`已插入 ${command.toUpperCase()} 框架模板`)
+  }
+}
+
+const handleNew = () => {
+  promptForm.value = { name: '', category: '', tags: [], content: '' }
+  ElMessage.success('新建成功')
+}
+
+const handleOpen = () => {
+  ElMessage.info('打开文件功能')
+}
+
+const handleSave = () => {
+  ElMessage.success('保存成功')
+}
+
+const handleCommit = () => {
+  showCommitDialog.value = true
+}
+
+const confirmCommit = () => {
+  ElMessage.success(`版本 ${commitForm.value.version} 提交成功`)
+  showCommitDialog.value = false
+  versionHistory.value.unshift({
+    id: Date.now(),
+    version: commitForm.value.version,
+    message: commitForm.value.message,
+    time: new Date().toLocaleString(),
+    type: 'primary',
+    tags: commitForm.value.tags
+  })
+}
+
+const formatContent = () => {
+  ElMessage.success('内容已格式化')
+}
+
+const detectVariables = () => {
+  ElMessage.info(`检测到 ${detectedVariables.value.length} 个变量`)
+}
+
+const renderPreview = () => {
+  ElMessage.success('预览已刷新')
+}
+
+const handleRun = async () => {
+  running.value = true
+  activeRightTab.value = 'run'
+  
+  // 模拟API调用
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  runOutput.value = '这是一个模拟的输出结果。\n\n在实际应用中，这里会显示 AI 模型的真实响应内容。'
+  runMeta.value = {
+    tokens: Math.floor(Math.random() * 500) + 300,
+    duration: Math.floor(Math.random() * 1000) + 500
+  }
+  
+  running.value = false
+  ElMessage.success('运行完成')
+}
+
+const copyOutput = () => {
+  navigator.clipboard.writeText(runOutput.value)
+  ElMessage.success('已复制到剪贴板')
+}
+
+const restoreVersion = (version) => {
+  ElMessage.success(`已恢复到 ${version.version}`)
+  showVersionHistory.value = false
+}
+</script>
+
+<style scoped lang="scss">
+.workbench-ide {
+  height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  
+  .ide-toolbar {
+    height: 56px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    gap: 16px;
+    
+    .toolbar-left,
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+  }
+  
+  .ide-main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    
+    .ide-left {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border-primary);
+      min-width: 0;
+      
+      .editor-tabs {
+        height: 40px;
+        background: var(--bg-tertiary);
+        border-bottom: 1px solid var(--border-primary);
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        
+        .tab-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 12px;
+          border-radius: var(--radius-sm);
+          font-size: 13px;
+          color: var(--text-secondary);
+          cursor: pointer;
+          
+          &.active {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+          }
+          
+          .tab-close {
+            font-size: 12px;
+            opacity: 0;
+            
+            &:hover {
+              color: var(--error);
+            }
+          }
+          
+          &:hover .tab-close {
+            opacity: 1;
+          }
+        }
+      }
+      
+      .editor-container {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        
+        .editor-meta {
+          margin-bottom: 24px;
+          
+          .meta-form {
+            :deep(.el-form-item) {
+              margin-bottom: 16px;
+            }
+          }
+        }
+        
+        .editor-content {
+          margin-bottom: 24px;
+          
+          .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            
+            span {
+              font-size: 14px;
+              font-weight: 500;
+              color: var(--text-primary);
+            }
+            
+            .editor-actions {
+              display: flex;
+              gap: 8px;
+            }
+          }
+          
+          .prompt-editor {
+            :deep(textarea) {
+              font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+              font-size: 13px;
+              line-height: 1.8;
+            }
+          }
+        }
+        
+        .editor-variables {
+          padding: 16px;
+          background: var(--bg-tertiary);
+          border-radius: var(--radius-md);
+          
+          .variables-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+          }
+          
+          .variables-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+          }
+        }
+      }
+    }
+    
+    .ide-right {
+      width: 480px;
+      background: var(--bg-secondary);
+      
+      .right-tabs {
+        height: 100%;
+        
+        :deep(.el-tabs__header) {
+          margin: 0;
+          padding: 0 16px;
+          background: var(--bg-tertiary);
+          border-bottom: 1px solid var(--border-primary);
+        }
+        
+        :deep(.el-tabs__content) {
+          height: calc(100% - 56px);
+          padding: 0;
+        }
+        
+        :deep(.el-tab-pane) {
+          height: 100%;
+        }
+      }
+      
+      .preview-panel,
+      .run-panel,
+      .docs-panel {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        
+        .preview-header,
+        .run-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 16px;
+          border-bottom: 1px solid var(--border-primary);
+          
+          h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+          }
+        }
+        
+        .preview-content {
+          flex: 1;
+          padding: 16px;
+          overflow-y: auto;
+          
+          .preview-card {
+            padding: 20px;
+            background: var(--bg-tertiary);
+            border-radius: var(--radius-md);
+            
+            .card-title {
+              font-size: 18px;
+              font-weight: 600;
+              color: var(--text-primary);
+              margin-bottom: 12px;
+            }
+            
+            .card-category {
+              margin-bottom: 16px;
+            }
+            
+            .card-content {
+              font-size: 13px;
+              line-height: 1.8;
+              color: var(--text-secondary);
+              white-space: pre-wrap;
+            }
+          }
+        }
+        
+        .run-config {
+          padding: 16px;
+          border-bottom: 1px solid var(--border-primary);
+        }
+        
+        .run-output {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          margin: 16px;
+          padding: 16px;
+          background: var(--bg-tertiary);
+          border-radius: var(--radius-md);
+          
+          .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            
+            span {
+              font-size: 13px;
+              font-weight: 500;
+              color: var(--text-secondary);
+            }
+          }
+          
+          .output-content {
+            flex: 1;
+            font-size: 13px;
+            line-height: 1.8;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+            overflow-y: auto;
+          }
+          
+          .output-meta {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-primary);
+            font-size: 12px;
+            color: var(--text-tertiary);
+          }
+        }
+        
+        .docs-content {
+          padding: 20px;
+          
+          h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+          }
+          
+          h4 {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 20px 0 12px;
+          }
+          
+          p {
+            font-size: 13px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+          }
+          
+          ul {
+            padding-left: 20px;
+            
+            li {
+              font-size: 13px;
+              line-height: 2;
+              color: var(--text-secondary);
+              
+              kbd {
+                padding: 2px 6px;
+                background: var(--bg-tertiary);
+                border: 1px solid var(--border-primary);
+                border-radius: 4px;
+                font-size: 12px;
+                font-family: monospace;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  .version-item {
+    .version-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      
+      strong {
+        color: var(--text-primary);
+      }
+    }
+    
+    .version-message {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    
+    .version-actions {
+      display: flex;
+      gap: 8px;
+    }
+  }
+}
+</style>

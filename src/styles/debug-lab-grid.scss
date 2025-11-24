@@ -1,0 +1,379 @@
+// 提示词训练 - 四栏同屏布局样式
+
+.debug-lab-container {
+  height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: #0a0b0f;
+  
+  .lab-toolbar {
+    height: 60px;
+    background: linear-gradient(135deg, #1a1d2e 0%, #16192b 100%);
+    border-bottom: 1px solid rgba(99, 102, 241, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    flex-shrink: 0;
+    
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      
+      h2 {
+        font-size: 18px;
+        font-weight: 600;
+        color: #e0e0e0;
+        margin: 0;
+      }
+    }
+    
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+  }
+  
+  .lab-content-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: rgba(99, 102, 241, 0.1);
+    overflow: hidden;
+    
+    .grid-column {
+      background: #0f111a;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      
+      .column-header {
+        height: 56px;
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        border-bottom: 1px solid rgba(99, 102, 241, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+        flex-shrink: 0;
+        
+        h3 {
+          font-size: 15px;
+          font-weight: 600;
+          color: #e0e0e0;
+          margin: 0;
+        }
+        
+        .record-count {
+          font-size: 13px;
+          color: rgba(255, 255, 255, 0.5);
+        }
+      }
+      
+      .column-content {
+        flex: 1;
+        padding: 16px;
+        overflow-y: auto;
+        
+        &::-webkit-scrollbar {
+          width: 6px;
+        }
+        
+        &::-webkit-scrollbar-thumb {
+          background: rgba(102, 126, 234, 0.3);
+          border-radius: 3px;
+        }
+      }
+    }
+  }
+  
+  // 第1列：题目区
+  .challenge-column {
+    .error-prompt-display {
+      margin-bottom: 20px;
+      
+      h4 {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 8px;
+      }
+    }
+    
+    .prompt-box {
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e0e0e0;
+      font-family: 'Monaco', monospace;
+      white-space: pre-wrap;
+      
+      &.error {
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+      }
+      
+      &.success {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+      }
+    }
+    
+    .issues-list {
+      margin: 20px 0;
+      
+      h4 {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 12px;
+      }
+    }
+    
+    .hints-list {
+      padding-left: 20px;
+      
+      li {
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 13px;
+        line-height: 1.8;
+        margin-bottom: 8px;
+      }
+    }
+  }
+  
+  // 第2列：修正区
+  .correction-column {
+    .editor-wrapper {
+      margin-bottom: 16px;
+      
+      .correction-editor {
+        :deep(.el-textarea__inner) {
+          background: rgba(0, 0, 0, 0.3);
+          border: 1px solid rgba(99, 102, 241, 0.2);
+          border-radius: 8px;
+          color: #e0e0e0;
+          font-family: 'Monaco', monospace;
+          font-size: 13px;
+          line-height: 1.8;
+          
+          &:focus {
+            border-color: #667eea;
+          }
+        }
+      }
+    }
+    
+    .real-time-feedback {
+      margin-bottom: 16px;
+      padding: 16px;
+      background: rgba(102, 126, 234, 0.05);
+      border: 1px solid rgba(102, 126, 234, 0.2);
+      border-radius: 8px;
+      
+      h4 {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 12px;
+      }
+      
+      .feedback-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.5);
+        transition: all 0.3s ease;
+        
+        &.checked {
+          color: #10b981;
+        }
+        
+        .el-icon {
+          font-size: 16px;
+        }
+      }
+    }
+    
+    .submit-area {
+      margin-top: auto;
+    }
+  }
+  
+  // 第3列：评分区
+  .scoring-column {
+    .scores-display {
+      .judge-card {
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(99, 102, 241, 0.15);
+        border-radius: 12px;
+        margin-bottom: 16px;
+        
+        .judge-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 16px;
+          
+          .judge-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e0e0e0;
+          }
+        }
+        
+        .judge-details {
+          margin-bottom: 12px;
+          
+          .dimension {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            
+            span {
+              font-size: 13px;
+              color: rgba(255, 255, 255, 0.7);
+            }
+          }
+        }
+        
+        .judge-comment {
+          padding: 12px;
+          background: rgba(0, 0, 0, 0.2);
+          border-radius: 6px;
+          
+          p {
+            font-size: 12px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.7);
+            margin: 0;
+          }
+        }
+      }
+      
+      .suggestions {
+        padding: 16px;
+        background: rgba(102, 126, 234, 0.05);
+        border: 1px solid rgba(102, 126, 234, 0.2);
+        border-radius: 8px;
+        
+        h4 {
+          font-size: 13px;
+          color: #e0e0e0;
+          margin-bottom: 12px;
+        }
+        
+        ul {
+          padding-left: 20px;
+          
+          li {
+            font-size: 13px;
+            line-height: 1.8;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+          }
+        }
+      }
+    }
+  }
+  
+  // 第4列：历史区
+  .history-column {
+    .stats-overview {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 16px;
+      
+      .stat-item {
+        flex: 1;
+        padding: 16px;
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        border: 1px solid rgba(102, 126, 234, 0.2);
+        border-radius: 12px;
+        text-align: center;
+        
+        .stat-value {
+          font-size: 24px;
+          font-weight: 700;
+          color: #667eea;
+          margin-bottom: 4px;
+        }
+        
+        .stat-label {
+          font-size: 12px;
+          color: rgba(255, 255, 255, 0.5);
+        }
+      }
+    }
+    
+    .history-list {
+      .history-item {
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(99, 102, 241, 0.15);
+        border-radius: 8px;
+        margin-bottom: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        
+        &:hover {
+          background: rgba(102, 126, 234, 0.1);
+          border-color: rgba(102, 126, 234, 0.3);
+          transform: translateX(4px);
+        }
+        
+        .item-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 8px;
+          
+          .item-time {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+          }
+        }
+        
+        .item-content {
+          margin-bottom: 8px;
+          
+          .item-prompt {
+            font-size: 12px;
+            line-height: 1.5;
+            color: rgba(255, 255, 255, 0.7);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+          }
+        }
+        
+        .item-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+        }
+      }
+    }
+  }
+  
+  // 浮动按钮
+  .archive-fab {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 56px;
+    height: 56px;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    z-index: 100;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(102, 126, 234, 0.5);
+    }
+  }
+}

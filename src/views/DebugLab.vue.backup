@@ -1,0 +1,286 @@
+<template>
+  <div class="debug-lab-container">
+    <!-- 头部 -->
+    <div class="lab-header">
+      <div class="header-left">
+        <h1>调试实验室</h1>
+        <p>通过实战挑战提升提示词工程能力</p>
+      </div>
+      <div class="header-right">
+        <el-statistic title="今日挑战" :value="todayChallenges" />
+        <el-statistic title="连续天数" :value="streakDays" suffix="天" />
+      </div>
+    </div>
+    
+    <!-- 主体内容 -->
+    <div class="lab-content">
+      <el-steps :active="currentStep" finish-status="success" align-center>
+        <el-step title="选择挑战" icon="Aim" />
+        <el-step title="修正提示词" icon="Edit" />
+        <el-step title="AI评分" icon="TrendCharts" />
+        <el-step title="查看结果" icon="Medal" />
+      </el-steps>
+      
+      <div class="step-content">
+        <!-- Step 1: 挑战卡片 -->
+        <div v-show="currentStep === 0" class="step-panel">
+          <ChallengeCard
+            :challenge="currentChallenge"
+            @start-correction="handleStartCorrection"
+            @refresh="refreshChallenge"
+          />
+        </div>
+        
+        <!-- Step 2: 修正编辑器 -->
+        <div v-show="currentStep === 1" class="step-panel">
+          <CorrectionEditor
+            :original-prompt="currentChallenge.errorPrompt"
+            :issues="currentChallenge.issues"
+            @submit="handleSubmitCorrection"
+          />
+          
+          <div class="step-actions">
+            <el-button @click="currentStep = 0">
+              <el-icon><ArrowLeft /></el-icon>
+              返回挑战
+            </el-button>
+          </div>
+        </div>
+        
+        <!-- Step 3 & 4: AI评委团和结果 -->
+        <div v-show="currentStep >= 2" class="step-panel">
+          <AIJudgePanel
+            ref="judgePanelRef"
+            :corrected-prompt="correctionData.corrected"
+            :original-prompt="correctionData.original"
+            @judging-complete="handleJudgingComplete"
+          />
+          
+          <div v-if="currentStep === 3" class="completion-actions">
+            <el-button type="primary" @click="saveToArchive">
+              <el-icon><FolderAdd /></el-icon>
+              保存到档案
+            </el-button>
+            <el-button @click="nextChallenge">
+              <el-icon><Refresh /></el-icon>
+              下一个挑战
+            </el-button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 侧边栏：错误档案 -->
+    <el-drawer
+      v-model="showArchive"
+      title="错误档案"
+      direction="rtl"
+      size="500px"
+    >
+      <ErrorArchive />
+    </el-drawer>
+    
+    <!-- 浮动按钮 -->
+    <el-button
+      type="primary"
+      circle
+      class="archive-fab"
+      @click="showArchive = true"
+    >
+      <el-icon><FolderOpened /></el-icon>
+    </el-button>
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import ChallengeCard from '@/components/debug-lab/ChallengeCard.vue'
+import CorrectionEditor from '@/components/debug-lab/CorrectionEditor.vue'
+import AIJudgePanel from '@/components/debug-lab/AIJudgePanel.vue'
+import ErrorArchive from '@/components/debug-lab/ErrorArchive.vue'
+
+const currentStep = ref(0)
+const todayChallenges = ref(3)
+const streakDays = ref(7)
+const showArchive = ref(false)
+const judgePanelRef = ref(null)
+
+const correctionData = ref({
+  original: '',
+  corrected: ''
+})
+
+// 当前挑战数据
+const currentChallenge = ref({
+  id: 1001,
+  difficulty: 3,
+  issues: [
+    {
+      type: 'clarity',
+      label: '明确性',
+      title: '缺少角色定义',
+      description: '提示词没有明确说明AI应该扮演什么角色',
+      badExample: '写一篇文章'
+    },
+    {
+      type: 'constraint',
+      label: '约束性',
+      title: '未指定输出格式和长度',
+      description: '没有说明文章的长度、格式和风格要求',
+      badExample: '写一篇文章'
+    }
+  ],
+  errorPrompt: '写一篇关于人工智能的文章',
+  hints: [
+    '定义AI的角色，例如"你是一位资深的科技作者"',
+    '明确文章的长度要求',
+    '指定文章的风格和受众',
+    '添加具体的主题要求'
+  ],
+  bestPractice: `你是一位资深的科技作者，拥有10年的AI领域写作经验。
+
+请撰写一篇1000字的文章，主题为"人工智能的发展趋势"。
+
+要求：
+- 语气专业但通俗易懂
+- 面向技术爱好者和普通读者
+- 包含具体的案例和数据支持
+- 结构：引言 + 3个核心观点 + 总结
+
+输出格式：
+【标题】
+【正文】
+【参考资料】`
+})
+
+const challenges = ref([
+  currentChallenge.value,
+  {
+    id: 1002,
+    difficulty: 4,
+    issues: [
+      {
+        type: 'guidance',
+        label: '引导性',
+        title: '缺少示例',
+        description: '没有提供参考示例来指导AI理解期望的输出'
+      }
+    ],
+    errorPrompt: '帮我分析这段代码',
+    hints: ['提供具体的代码片段', '说明要分析的维度', '给出期望的输出格式示例'],
+    bestPractice: '你是一位资深的代码审查专家...'
+  }
+])
+
+let currentChallengeIndex = 0
+
+const handleStartCorrection = (challenge) => {
+  currentStep.value = 1
+  ElMessage.success('开始修正提示词')
+}
+
+const handleSubmitCorrection = (data) => {
+  correctionData.value = data
+  currentStep.value = 2
+  ElMessage.success('已提交修正，AI评委团评分中...')
+}
+
+const handleJudgingComplete = (scores) => {
+  currentStep.value = 3
+  ElMessage.success(`评分完成！综合得分：${scores.overall}`)
+}
+
+const saveToArchive = () => {
+  ElMessage.success('已保存到错误档案')
+}
+
+const nextChallenge = () => {
+  currentChallengeIndex = (currentChallengeIndex + 1) % challenges.value.length
+  currentChallenge.value = challenges.value[currentChallengeIndex]
+  currentStep.value = 0
+  correctionData.value = { original: '', corrected: '' }
+  todayChallenges.value++
+  ElMessage.info('加载新挑战')
+}
+
+const refreshChallenge = () => {
+  nextChallenge()
+}
+</script>
+
+<style scoped lang="scss">
+.debug-lab-container {
+  padding: 32px;
+  min-height: 100%;
+  position: relative;
+  
+  .lab-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 32px;
+    
+    .header-left {
+      h1 {
+        font-size: 32px;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 8px;
+      }
+      
+      p {
+        font-size: 14px;
+        color: var(--text-tertiary);
+      }
+    }
+    
+    .header-right {
+      display: flex;
+      gap: 32px;
+    }
+  }
+  
+  .lab-content {
+    :deep(.el-steps) {
+      margin-bottom: 32px;
+    }
+    
+    .step-content {
+      .step-panel {
+        animation: fadeIn 0.3s ease;
+        
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      }
+      
+      .step-actions,
+      .completion-actions {
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+        margin-top: 24px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border-primary);
+      }
+    }
+  }
+  
+  .archive-fab {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+    z-index: 100;
+    
+    &:hover {
+      transform: scale(1.1);
+    }
+  }
+}
+</style>
