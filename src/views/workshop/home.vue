@@ -9,32 +9,6 @@
     <!-- 功能栏 -->
     <div class="feature-bar">
       <div class="feature-left">
-        <el-dropdown
-          trigger="click"
-          class="project-dropdown"
-          @command="handleProjectCommand"
-        >
-          <span class="feature-dropdown-trigger">
-            <el-icon><FolderOpened /></el-icon>
-            <span>{{ currentProjectName }}</span>
-            <el-icon><ArrowDown /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu class="project-dropdown-menu">
-              <el-dropdown-item command="new">
-                <el-icon><DocumentAdd /></el-icon>
-                新建项目
-              </el-dropdown-item>
-              <el-dropdown-item
-                v-for="project in projects"
-                :key="project.id"
-                :command="project.id"
-              >
-                {{ project.name }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
 
         <el-dropdown
           trigger="click"
@@ -95,13 +69,19 @@
       <div class="feature-actions">
         <el-button
           type="primary"
-          plain
+          size="large"
+          class="submit-button feature-action-button"
           :disabled="submitVersionDisabled"
           @click="handleSubmitVersion"
         >
           提交版本
         </el-button>
-        <el-button type="primary" @click="toggleAssistantPanel">
+        <el-button
+          type="primary"
+          size="large"
+          class="submit-button feature-action-button"
+          @click="toggleAssistantPanel"
+        >
           {{ assistantButtonLabel }}
         </el-button>
       </div>
