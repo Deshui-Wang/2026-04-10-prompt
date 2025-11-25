@@ -1,0 +1,244 @@
+:root {
+  /* 字体 */
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  line-height: 1.5;
+  
+  /* 浅蓝色主题色系 */
+  --primary-color: #4A90E2;
+  --primary-light: #6BA5E7;
+  --primary-lighter: #A8C7E7;
+  --primary-lightest: #E8F2FC;
+  --primary-dark: #357ABD;
+  
+  /* 辅助色 */
+  --success-color: #52C41A;
+  --warning-color: #FAAD14;
+  --error-color: #F5222D;
+  --info-color: #1890FF;
+  
+  /* 背景色 - 浅蓝色调 */
+  --bg-primary: #F0F7FF;
+  --bg-secondary: #FAFCFF;
+  --bg-tertiary: #FFFFFF;
+  --bg-hover: #E8F4FF;
+  --bg-active: #D6EDFF;
+  
+  /* 文字颜色 */
+  --text-primary: #1A1A1A;
+  --text-secondary: #595959;
+  --text-tertiary: #8C8C8C;
+  --text-placeholder: #BFBFBF;
+  --text-inverse: #FFFFFF;
+  
+  /* 边框颜色 */
+  --border-light: #E3F0FF;
+  --border-base: #B8DBFF;
+  --border-dark: #91C7FF;
+  
+  /* 阴影 */
+  --shadow-sm: 0 2px 8px rgba(74, 144, 226, 0.08);
+  --shadow-md: 0 4px 16px rgba(74, 144, 226, 0.12);
+  --shadow-lg: 0 8px 24px rgba(74, 144, 226, 0.16);
+  
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  
+  /* 间距 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  
+  color: var(--text-primary);
+  background-color: var(--bg-primary);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(135deg, #F0F7FF 0%, #FAFCFF 100%);
+  height: 100%;
+}
+
+#app {
+  height: 100%;
+}
+
+/* 全局滚动条样式 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-base);
+  border-radius: var(--radius-sm);
+  transition: background 0.3s;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-color);
+}
+
+/* Element Plus 主题覆盖 */
+.el-button--primary {
+  background-color: var(--primary-color) !important;
+  border-color: var(--primary-color) !important;
+}
+
+.el-button--primary:hover {
+  background-color: var(--primary-light) !important;
+  border-color: var(--primary-light) !important;
+}
+
+.el-button--primary:active {
+  background-color: var(--primary-dark) !important;
+  border-color: var(--primary-dark) !important;
+}
+
+/* 卡片统一样式 */
+.el-card {
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--border-light) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: all 0.3s ease;
+}
+
+.el-card:hover {
+  box-shadow: var(--shadow-md) !important;
+  border-color: var(--border-base) !important;
+}
+
+.el-card__header {
+  background: linear-gradient(135deg, var(--primary-lightest) 0%, var(--bg-tertiary) 100%) !important;
+  border-bottom: 1px solid var(--border-light) !important;
+  padding: var(--spacing-md) var(--spacing-lg) !important;
+}
+
+/* 输入框统一样式 */
+.el-input__wrapper {
+  border-radius: var(--radius-md) !important;
+  box-shadow: 0 0 0 1px var(--border-light) inset !important;
+  transition: all 0.3s;
+}
+
+.el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--border-base) inset !important;
+}
+
+.el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 2px var(--primary-lighter) inset !important;
+}
+
+.el-textarea__inner {
+  border-radius: var(--radius-md) !important;
+  border-color: var(--border-light) !important;
+}
+
+.el-textarea__inner:hover {
+  border-color: var(--border-base) !important;
+}
+
+.el-textarea__inner:focus {
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px var(--primary-lightest) !important;
+}
+
+/* 标签页统一样式 */
+.el-tabs__item {
+  color: var(--text-secondary) !important;
+  font-weight: 500;
+}
+
+.el-tabs__item:hover {
+  color: var(--primary-color) !important;
+}
+
+.el-tabs__item.is-active {
+  color: var(--primary-color) !important;
+}
+
+.el-tabs__active-bar {
+  background-color: var(--primary-color) !important;
+}
+
+/* 选择器统一样式 */
+.el-select-dropdown__item.selected {
+  color: var(--primary-color) !important;
+  font-weight: 500;
+}
+
+/* 消息提示统一样式 */
+.el-message {
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+/* 对话框统一样式 */
+.el-dialog {
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+.el-dialog__header {
+  background: linear-gradient(135deg, var(--primary-lightest) 0%, var(--bg-tertiary) 100%);
+  border-bottom: 1px solid var(--border-light);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  padding: var(--spacing-lg);
+}
+
+/* 标签统一样式 */
+.el-tag {
+  border-radius: var(--radius-sm) !important;
+}
+
+/* 分割线 */
+.el-divider {
+  border-color: var(--border-light) !important;
+}
+
+/* 加载动画 */
+.el-loading-mask {
+  background-color: rgba(240, 247, 255, 0.8) !important;
+}
+
+/* 表格样式 */
+.el-table {
+  border-radius: var(--radius-lg) !important;
+}
+
+.el-table th {
+  background: var(--primary-lightest) !important;
+  color: var(--text-primary) !important;
+  font-weight: 600;
+}
+
+.el-table tr:hover > td {
+  background: var(--bg-hover) !important;
+}
+
+/* 步骤条样式 */
+.el-steps {
+  --el-color-primary: var(--primary-color);
+}
+
+/* 进度条样式 */
+.el-progress__text {
+  color: var(--primary-color) !important;
+}
+
+.el-progress-bar__inner {
+  background-color: var(--primary-color) !important;
+}

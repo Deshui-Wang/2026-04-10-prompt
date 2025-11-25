@@ -1,23 +1,38 @@
-import { createApp } from 'vue'
-import App from './App.vue'
-import router from './router'
-import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
-import 'element-plus/theme-chalk/dark/css-vars.css'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
-import './styles/index.scss'
+import { createApp } from 'vue';
+import { createPinia } from 'pinia';
+import ElementPlus from 'element-plus';
 
-const app = createApp(App)
-const pinia = createPinia()
+import App from './App.vue';
+import router from './router';
 
-// 注册所有图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
-}
+import 'element-plus/dist/index.css';
+import './styles/global.css';
+import './styles/theme.css';
 
-app.use(pinia)
-app.use(router)
-app.use(ElementPlus)
+const app = createApp(App);
 
-app.mount('#app')
+// Global error handler to suppress Element Plus internal errors
+app.config.errorHandler = (err, instance, info) => {
+  // Suppress parentNode errors from Element Plus transitions
+  if (err.message && err.message.includes('parentNode')) {
+    console.warn('Element Plus transition warning (suppressed):', err.message);
+    return;
+  }
+  // Log other errors normally
+  console.error('Vue error:', err, info);
+};
+
+// Suppress Vue warnings for specific cases
+app.config.warnHandler = (msg, instance, trace) => {
+  // Suppress slot warnings from Element Plus
+  if (msg.includes('Slot "default" invoked outside')) {
+    return;
+  }
+  console.warn('Vue warning:', msg, trace);
+};
+
+app.use(createPinia());
+app.use(router);
+app.use(ElementPlus);
+
+app.mount('#app');

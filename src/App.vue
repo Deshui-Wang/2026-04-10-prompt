@@ -1,15 +1,7 @@
-<template>
-  <router-view />
+﻿<template>
+  <AppLayout />
 </template>
 
 <script setup>
-// App入口组件
+import AppLayout from '@/layouts/AppLayout.vue';
 </script>
-
-<style>
-#app {
-  width: 100%;
-  height: 100vh;
-  overflow: hidden;
-}
-</style>
