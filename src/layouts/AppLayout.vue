@@ -346,7 +346,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 1;
+  z-index: 100;
 }
 
 .collapse-btn:hover {
