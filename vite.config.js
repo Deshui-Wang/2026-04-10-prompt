@@ -7,13 +7,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [vue()],
+  envDir: 'config',
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src')
     }
   },
   server: {
-    port: 5173,
-    host: '0.0.0.0'
+    port: 9000,
+    strictPort: false,
+    host: '0.0.0.0',
+    open: true
   }
 });

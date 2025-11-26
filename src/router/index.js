@@ -6,6 +6,11 @@ const routes = [
     redirect: '/home'
   },
   {
+    path: '/_L',
+    name: 'jumplogin',
+    component: () => import('@/views/Login/jumpLogin.vue')
+  },
+  {
     path: '/home',
     name: 'PromptHome',
     component: () => import('@/views/workshop/home.vue')

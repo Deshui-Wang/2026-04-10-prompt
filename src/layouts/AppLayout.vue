@@ -1,180 +1,220 @@
 ﻿<template>
-  <div class="app-shell">
-    <div class="app-body">
-      <aside class="sidebar">
-        <!-- Logo区域 -->
-        <div class="sidebar-header">
-          <div class="logo-container">
-            <div class="logo-icon">
-              <img
-                class="logo-image"
-                src="/user/logo.png"
-                alt="Prompt-U logo"
-              />
-            </div>
-            <div class="logo-text">
-              <div class="logo-title">Prompt-U</div>
-              <div class="logo-subtitle">提示词工程实训平台</div>
-            </div>
+  <div class="app-body">
+    <aside :class="['sidebar', { collapsed: isCollapsed }]">
+      <!-- Logo区域 -->
+      <div class="sidebar-header">
+        <div class="logo-container">
+          <div class="logo-icon">
+            <img
+              class="logo-image"
+              src="/user/logo.png"
+              alt="Prompt-U logo"
+            />
+          </div>
+          <div class="logo-text">
+            <div class="logo-title">Prompt-U</div>
+            <div class="logo-subtitle">提示词工程实训平台</div>
           </div>
         </div>
+      </div>
 
-        <!-- 导航菜单 -->
-        <el-menu
-          :default-active="route.path"
-          class="app-menu"
-          router
-          :unique-opened="true"
-          @select="handleMenuSelect"
-        >
-          <el-menu-item index="/home" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><Promotion /></el-icon>
-                </div>
-                <span class="menu-text">工作台</span>
+      <!-- 切换按钮 -->
+      <button class="collapse-btn" @click="toggleCollapse" aria-label="切换侧边栏">
+        <el-icon color="#666">
+          <component :is="isCollapsed ? ArrowRight : ArrowLeft" />
+        </el-icon>
+      </button>
+
+      <!-- 导航菜单 -->
+      <el-menu
+        :default-active="route.path"
+        class="app-menu"
+        router
+        :unique-opened="true"
+        @select="handleMenuSelect"
+      >
+        <el-menu-item index="/home" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Promotion /></el-icon>
               </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/prompt-training" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><EditPen /></el-icon>
-                </div>
-                <span class="menu-text">提示词训练</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/registry" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><Collection /></el-icon>
-                </div>
-                <span class="menu-text">资产库</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <!--
-          <el-menu-item index="/workshop" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><Tools /></el-icon>
-                </div>
-                <span class="menu-text">提示词实验</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/debug" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><MagicStick /></el-icon>
-                </div>
-                <span class="menu-text">提示词调试</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/training" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><Reading /></el-icon>
-                </div>
-                <span class="menu-text">提示词演练</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/evaluation" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><TrendCharts /></el-icon>
-                </div>
-                <span class="menu-text">提示词评估</span>
-              </div>
-            </template>
-          </el-menu-item>
-
-          <el-menu-item index="/knowledge" class="menu-item-custom">
-            <template #title>
-              <div class="menu-item-content">
-                <div class="menu-icon">
-                  <el-icon><Document /></el-icon>
-                </div>
-                <span class="menu-text">交互学习中心</span>
-              </div>
-            </template>
-          </el-menu-item>
-          -->
-
-        </el-menu>
-
-        <!-- 底部用户信息 -->
-        <div class="sidebar-footer">
-          <!-- 用户信息区域 -->
-          <div class="user-info-section">
-            <div class="user-profile">
-              <el-avatar :icon="UserFilled" :size="40" class="user-avatar" />
-              <div class="user-details">
-                <div class="user-name">王老师</div>
-                <div class="user-role">管理员</div>
-              </div>
+              <span class="menu-text">工作台</span>
             </div>
-            
-            <div class="user-actions">
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/prompt-training" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><EditPen /></el-icon>
+              </div>
+              <span class="menu-text">提示词训练</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/registry" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Collection /></el-icon>
+              </div>
+              <span class="menu-text">资产库</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <!--
+        <el-menu-item index="/workshop" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Tools /></el-icon>
+              </div>
+              <span class="menu-text">提示词实验</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/debug" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><MagicStick /></el-icon>
+              </div>
+              <span class="menu-text">提示词调试</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/training" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Reading /></el-icon>
+              </div>
+              <span class="menu-text">提示词演练</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/evaluation" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><TrendCharts /></el-icon>
+              </div>
+              <span class="menu-text">提示词评估</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/knowledge" class="menu-item-custom">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Document /></el-icon>
+              </div>
+              <span class="menu-text">交互学习中心</span>
+            </div>
+          </template>
+        </el-menu-item>
+        -->
+
+      </el-menu>
+
+      <!-- 底部用户信息 -->
+      <div class="sidebar-footer" v-if="!authStore.isHideUser">
+        <!-- 用户信息区域 -->
+        <div class="user-info-section">
+          <div class="user-profile">
+            <el-avatar :icon="UserFilled" :size="40" class="user-avatar" />
+            <div class="user-details">
+              <div class="user-name">{{ authStore.userInfo?.nickname }}</div>
+              <!-- <div class="user-role">{{ authStore.userInfo.userType }}</div> -->
             </div>
           </div>
           
-          <!-- 版本信息 -->
-          <div class="version-info">
-            <el-icon><Star /></el-icon>
-            <span>Version 2.0</span>
+          <div class="user-actions">
           </div>
         </div>
-      </aside>
-
-      <main class="content">
-        <router-view v-slot="{ Component, route }">
-          <transition name="fade" mode="out-in">
-            <component :is="Component" :key="route.path" />
-          </transition>
-        </router-view>
-      </main>
-    </div>
+        
+        <!-- 版本信息 -->
+        <div class="version-info">
+          <el-icon><Star /></el-icon>
+          <span>Version 2.0</span>
+        </div>
+      </div>
+    </aside>
+    <main class="content">
+      <router-view v-slot="{ Component, route }">
+        <transition name="fade" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </transition>
+      </router-view>
+    </main>
+    <!-- 登录窗口 -->
+    <el-dialog
+      v-model="authStore.isLoginDialogVisible"
+      title="用户登录"
+      width="400px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      :show-close="false"
+    >
+      <div>
+        <form class="w-full">
+          <el-input size="large" v-model="form.userName" placeholder="用户名" @keyup.enter="goLogin"/>
+          <el-input size="large" type="password" show-password v-model="form.passWord" placeholder="密码" autocomplete="new-password" @keyup.enter="goLogin"/>
+        </form>
+        <el-button
+          type="primary"
+          size="large"
+          @click="goLogin"
+        >登 录</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import {
-  UserFilled,
-  MagicStick,
-  Bell,
-  Tools,
-  Reading,
-  TrendCharts,
-  Document,
-  User,
-  Star,
-  Promotion,
-  EditPen,
-  Collection
-} from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
+import { UserFilled, MagicStick, Tools, Reading, TrendCharts, Document, User, Star, Promotion, EditPen, Collection, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
+import { useAuthStore } from '@/stores/auth';
+import { authApi } from '@/api';
 
+const authStore = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const activeMode = ref('learning');
+const STORAGE_KEY = 'promptlab_sidebar_collapsed';
+const isCollapsed = ref(false);
+
+const form = ref({
+  userName: '',
+  passWord: ''
+});
+
+// 初始化折叠状态
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved !== null) isCollapsed.value = saved === 'true';
+} catch (e) {
+  console.warn('读取侧边栏折叠状态失败', e);
+}
+
+function toggleCollapse() {
+  isCollapsed.value = !isCollapsed.value;
+  try {
+    localStorage.setItem(STORAGE_KEY, String(isCollapsed.value));
+  } catch (e) {
+    console.warn('保存侧边栏折叠状态失败', e);
+  }
+}
 
 // 处理菜单选择事件，确保路由导航正常工作
 const handleMenuSelect = (index) => {
@@ -191,30 +231,59 @@ const handleMenuSelect = (index) => {
     console.error('菜单点击错误:', error);
   }
 };
+
+
+const getUUID = () => {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(
+    /[xy]/g,
+    function (c) {
+      var r = (Math.random() * 16) | 0,
+        v = c == "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16).toUpperCase();
+    }
+  );
+};
+
+const goLogin = async () => {
+  let data = new URLSearchParams();
+  data.append("grant_type", "password_code");
+  data.append("username", form.value.userName);
+  data.append("password", form.value.passWord);
+  data.append("validCode", 1);
+  data.append("deviceId", getUUID());
+
+  try {
+    const result = await authApi.ycytAccountToken(data);
+    if (result.code == 0) {
+      sessionStorage.setItem("Authorization", result.data.access_token);
+      await authStore.setToken(route.query);
+    } else {
+      ElMessage.error(result.msg || result.resp_msg);
+    }
+  } catch (error) {
+  } finally {
+  }
+};
+
+onMounted(() => {
+  authStore.setLoginDialogVisible(!authStore.userInfo);
+});
 </script>
 
 <style scoped>
-.app-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
-}
-
-
 /* ========== Body ========== */
 .app-body {
   display: flex;
-  flex: 1;
   height: 100%;
   width: 100%;
   position: relative;
+  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
 }
 
 /* ========== Sidebar ========== */
 .sidebar {
-  width: 260px;
+  width: 240px;
+  height: 100%;
   /* 浅色灰蓝紫毛玻璃效果 */
   background: linear-gradient(
     135deg,
@@ -231,55 +300,71 @@ const handleMenuSelect = (index) => {
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: hidden;
+  transition: width 0.3s ease;
 }
 
-/* 背景装饰 - 科技感光效 */
-.sidebar::before {
-  content: '';
+/* 折叠样式 */
+.sidebar.collapsed {
+  width: 80px;
+}
+
+.sidebar.collapsed .logo-text,
+.sidebar.collapsed .menu-text,
+.sidebar.collapsed .version-info span,
+.sidebar.collapsed .user-details {
+  display: none;
+}
+
+.sidebar.collapsed .logo-container{
+  justify-content: center;
+}
+.sidebar.collapsed .menu-item-content {
+  justify-content: center;
+}
+.sidebar.collapsed :deep(.el-menu-item) {
+  padding-left: 12px !important;
+}
+.sidebar.collapsed .user-profile {
+  padding: 8px !important;
+}
+.sidebar.collapsed .sidebar-footer {
+  padding: 20px 10px !important;
+}
+
+.collapse-btn {
   position: absolute;
-  top: -50%;
-  right: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(
-    circle,
-    rgba(180, 200, 255, 0.15) 0%,
-    rgba(200, 220, 255, 0.08) 30%,
-    transparent 70%
-  );
-  animation: rotate 25s linear infinite;
-  pointer-events: none; /* 不阻止点击事件 */
+  top: 0;
+  right: -8px;
+  bottom: 0;
+  margin: auto;
+  width: 16px;
+  height: 80px;
+  border-radius: 8px;
+  border: none;
+  background: rgba(196,220,255,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 1;
 }
 
-.sidebar::after {
-  content: '';
-  position: absolute;
-  top: -30%;
-  left: -30%;
-  width: 160%;
-  height: 160%;
-  background: radial-gradient(
-    circle,
-    rgba(220, 230, 255, 0.12) 0%,
-    transparent 60%
-  );
-  animation: rotate 35s linear infinite reverse;
-  pointer-events: none; /* 不阻止点击事件 */
+.collapse-btn:hover {
+  background: rgba(196,220,255,0.7);
 }
 
-@keyframes rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.sidebar.collapsed .logo-container {
+  justify-content: center;
+}
+
+.sidebar.collapsed .menu-item-content {
+  justify-content: center;
+  padding: 0;
 }
 
 /* Logo区域 */
 .sidebar-header {
-  padding: 32px 20px;
+  padding: 24px 16px;
   border-bottom: 1px solid rgba(180, 200, 255, 0.2);
   position: relative;
   z-index: 1;
@@ -292,8 +377,8 @@ const handleMenuSelect = (index) => {
 }
 
 .logo-icon {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -359,16 +444,19 @@ const handleMenuSelect = (index) => {
   flex: 1;
   border: none;
   background: transparent;
-  padding: 20px 12px;
+  padding: 16px;
   position: relative;
   z-index: 10; /* 提高 z-index 确保菜单在装饰层之上 */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* 覆盖Element Plus默认样式 */
 .app-menu :deep(.el-menu-item) {
+  min-width: 52px;
   height: 52px;
   line-height: 52px;
-  margin-bottom: 8px;
   border-radius: 12px;
   background: transparent;
   backdrop-filter: blur(10px);
@@ -499,7 +587,6 @@ const handleMenuSelect = (index) => {
 .user-info-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .user-profile {
@@ -529,6 +616,7 @@ const handleMenuSelect = (index) => {
     rgba(220, 230, 255, 0.6) 100%
   );
   transition: all 0.3s;
+  flex-shrink: 0;
 }
 
 .user-profile:hover .user-avatar {
@@ -629,10 +717,8 @@ const handleMenuSelect = (index) => {
 /* ========== Content ========== */
 .content {
   flex: 1;
-  height: 100vh;
-  padding: 32px 32px 0 32px;
-  overflow-y: auto;
-  background: #fafcff;
+  height: 100%;
+  background: linear-gradient(180deg, rgb(218 232 255 / 20%) 0%, rgb(255 255 255 / 70%) 60%, rgb(245 248 255) 100%)
 }
 
 /* 滚动条样式 */
@@ -669,24 +755,4 @@ const handleMenuSelect = (index) => {
   transform: translateY(10px);
 }
 
-/* ========== 响应式设计 ========== */
-@media (max-width: 768px) {
-  .sidebar {
-    width: 80px;
-  }
-
-  .logo-text,
-  .menu-text,
-  .version-info span {
-    display: none;
-  }
-
-  .logo-container {
-    justify-content: center;
-  }
-
-  .menu-item-content {
-    justify-content: center;
-  }
-}
 </style>
