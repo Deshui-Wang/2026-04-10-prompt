@@ -96,6 +96,7 @@
         <LeftHome
           @select-example="handleSelectExample"
           @select-framework="handleSelectFramework"
+          @select-scenario="handleSelectScenario"
           :taskType="taskType"
         />
       </div>
@@ -117,9 +118,16 @@
           @generate-back="handleGenerateBack"
         />
         <!-- 视觉理解 -->
-        <visual-comp v-if="taskType === 'visual'"/>
+        <visual-comp
+          v-if="taskType === 'visual'"
+          v-model:promptInput="promptInput"
+          @submit="handleSubmit"
+        />
         <!-- 多轮对话 -->
-        <dialogue-comp v-if="taskType === 'dialogue'"/>
+        <dialogue-comp
+          v-if="taskType === 'dialogue'"
+          :selectedScenario="selectedScenario"
+        />
       </div>
 
       <!-- 右侧：辅助功能区域 -->
@@ -191,6 +199,9 @@ const taskTypeLabel = computed(
 
 // 提示词输入
 const promptInput = ref("");
+
+// 选中的对话场景（用于多轮对话）
+const selectedScenario = ref(null);
 
 const canOptimize = computed(
   () => !!optimizeInput.value.trim() && !!promptInput.value.trim()
@@ -496,6 +507,41 @@ const selectExample = (type) => {
 };
 
 const frameworkPromptTemplates = {
+  taste: [
+    "# 任务 (Task)",
+    "请...",
+    "",
+    "# 受众 (Audience)",
+    "目标读者是...",
+    "",
+    "# 风格 (Style)",
+    "请使用...风格",
+    "",
+    "# 语气 (Tone)",
+    "语气需要...",
+    "",
+    "# 示例 (Examples)",
+    "参考示例：...",
+  ].join("\n"),
+  "5w1h": [
+    "# 内容 (What)",
+    "...",
+    "",
+    "# 背景/目标 (Why)",
+    "...",
+    "",
+    "# 受众/参与者 (Who)",
+    "...",
+    "",
+    "# 场景/地点 (Where)",
+    "...",
+    "",
+    "# 时间安排 (When)",
+    "...",
+    "",
+    "# 方法/评估 (How)",
+    "...",
+  ].join("\n"),
   crispe: [
     "# 能力与角色 (Capacity and Role)",
     "你是一位...",
@@ -597,9 +643,15 @@ const handleSelectFramework = (payload) => {
     ElMessage.success(`已插入 Few-Shot：${payload.name}`);
     return;
   }
-
   promptInput.value = payload.description || "";
   currentTask.value = payload.name || "";
+};
+
+// 选择对话场景（从LeftHome组件触发）
+const handleSelectScenario = (scenario) => {
+  if (!scenario) return;
+  selectedScenario.value = scenario;
+  ElMessage.success(`已选择场景：${scenario.title}`);
 };
 
 // 获取类型名称

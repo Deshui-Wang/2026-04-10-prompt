@@ -23,8 +23,9 @@
             <div class="empty-content">
               <p class="empty-text">点击下方按钮开始AI智能分析</p>
               <el-button
-                type="primary"
+                color="#6366f1"
                 size="large"
+                :icon="MagicStick"
                 @click="handleStartAnalysis"
                 class="start-analysis-button"
               >
@@ -128,18 +129,14 @@
               </div>
               <div class="testing-actions">
                 <el-button
-                  type="primary"
+                  color="#6366f1"
+                  :icon="VideoPlay"
                   :disabled="selectedTestModels.length === 0 || isRunningTest"
                   :loading="isRunningTest"
                   @click="runTest"
+                  class="run-test-button"
                 >
                   运行测试
-                </el-button>
-                <el-button
-                  v-if="showComparison"
-                  @click="resetTest"
-                >
-                  重新选择
                 </el-button>
               </div>
             </div>
@@ -212,7 +209,7 @@
 
 <script setup>
 import { ref, watch } from 'vue';
-import { Close, RefreshRight } from '@element-plus/icons-vue';
+import { Close, RefreshRight, MagicStick, VideoPlay } from '@element-plus/icons-vue';
 
 const props = defineProps({
   contentModified: {
@@ -482,6 +479,24 @@ const getQualityLevel = (score) => {
   padding: 12px 32px;
   font-size: 15px;
   font-weight: 500;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  transition: all 0.2s;
+}
+
+.start-analysis-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+}
+
+.run-test-button {
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  transition: all 0.2s;
+}
+
+.run-test-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
 }
 
 .analysis-content {

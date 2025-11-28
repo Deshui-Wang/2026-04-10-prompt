@@ -20,46 +20,44 @@
                   @click="handleSelectFramework(framework)"
                 >
                   <div class="framework-card-content">
-                    <div
-                      class="framework-icon"
-                      :style="{ backgroundColor: framework.iconColor }"
-                    >
-                      <span class="icon-text">{{
-                        framework.abbreviation
-                      }}</span>
-                    </div>
-                    <div class="framework-info">
-                      <div class="framework-header">
-                        <h4 class="framework-name">{{ framework.name }}</h4>
-                        <el-tag
-                          :type="getDifficultyType(framework.difficulty)"
-                          size="small"
-                          class="difficulty-tag"
-                        >
-                          {{ framework.difficulty }}
-                        </el-tag>
-                      </div>
-                      <p
-                        class="framework-description"
-                        :title="framework.description"
+                    <div class="framework-header-row">
+                      <div
+                        class="framework-icon"
+                        :style="{ backgroundColor: framework.iconColor }"
                       >
-                        {{ framework.description }}
-                      </p>
-                      <div class="framework-footer">
-                        <el-tag
-                          :type="getCategoryType(framework.category)"
-                          size="small"
-                          effect="plain"
-                          class="category-tag"
-                          :style="{
-                            borderColor: getCategoryBorderColor(
-                              framework.category
-                            ),
-                          }"
-                        >
-                          {{ framework.category }}
-                        </el-tag>
+                        <span class="icon-text">{{
+                          framework.abbreviation
+                        }}</span>
                       </div>
+                      <h4 class="framework-name">{{ framework.name }}</h4>
+                      <el-tag
+                        :type="getDifficultyType(framework.difficulty)"
+                        size="small"
+                        class="difficulty-tag"
+                      >
+                        {{ framework.difficulty }}
+                      </el-tag>
+                    </div>
+                    <p
+                      class="framework-description"
+                      :title="framework.description"
+                    >
+                      {{ framework.description }}
+                    </p>
+                    <div class="framework-footer">
+                      <el-tag
+                        :type="getCategoryType(framework.category)"
+                        size="small"
+                        effect="plain"
+                        class="category-tag"
+                        :style="{
+                          borderColor: getCategoryBorderColor(
+                            framework.category
+                          ),
+                        }"
+                      >
+                        {{ framework.category }}
+                      </el-tag>
                     </div>
                   </div>
                 </el-card>
@@ -105,6 +103,92 @@
                     </el-button>
                   </div>
                 </el-card>
+              </div>
+            </el-tab-pane>
+
+          </el-tabs>
+        </div>
+      </el-tab-pane>
+      <el-tab-pane label="按示例" name="example">
+        <div class="framework-content">
+          <el-tabs
+            v-model="activeExampleTab"
+            type="card"
+            class="framework-sub-tabs"
+          >
+            <el-tab-pane label="Zero-Shot" name="zeroshot">
+              <div class="examples-section">
+                <div class="example-types-container">
+                  <el-card class="example-type-card zero-shot-card" shadow="hover">
+                    <div class="example-type-header">
+                      <el-tag class="example-type-tag zero-shot-tag" size="large"
+                        >zero-shot</el-tag
+                      >
+                    </div>
+                    <div class="example-type-content">
+                      <div class="example-io-section">
+                        <div class="example-io-label">输入 (INPUT)</div>
+                        <div class="example-io-content">
+                          {{ zeroShotExample.input }}
+                        </div>
+                      </div>
+                      <div class="example-io-section">
+                        <div class="example-io-label">输出 (OUTPUT)</div>
+                        <div class="example-io-content">
+                          {{ zeroShotExample.output }}
+                        </div>
+                      </div>
+                      <div class="example-description">
+                        <div class="description-label">说明</div>
+                        <div class="description-content">
+                          Zero-Shot示例: 不需要提供任何参考示例,直接执行任务
+                        </div>
+                      </div>
+                    </div>
+                  </el-card>
+                </div>
+              </div>
+            </el-tab-pane>
+            <el-tab-pane label="One-Shot" name="oneshot">
+              <div class="examples-section">
+                <div class="example-types-container">
+                  <el-card class="example-type-card one-shot-card" shadow="hover">
+                    <div class="example-type-header">
+                      <el-tag
+                        class="example-type-tag one-shot-tag"
+                        size="large"
+                        type="warning"
+                        >one-shot</el-tag
+                      >
+                    </div>
+                    <div class="example-type-content">
+                      <div class="example-io-section">
+                        <div class="example-io-label">输入 (INPUT)</div>
+                        <div class="example-io-content">
+                          <div class="example-reference">
+                            示例: 输入: {{ oneShotExample.reference.input }} 输出:
+                            {{ oneShotExample.reference.output }}
+                          </div>
+                          <div class="example-task">
+                            现在请翻译: {{ oneShotExample.task }}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="example-io-section">
+                        <div class="example-io-label">输出 (OUTPUT)</div>
+                        <div class="example-io-content">
+                          {{ oneShotExample.output }}
+                        </div>
+                      </div>
+                      <div class="example-description">
+                        <div class="description-label">说明</div>
+                        <div class="description-content">
+                          One-Shot示例: 提供一个参考示例来指导AI理解任务格式
+                        </div>
+                      </div>
+                    </div>
+                  </el-card>
+                </div>
               </div>
             </el-tab-pane>
             <el-tab-pane label="Few-Shot" name="fewshot">
@@ -202,206 +286,9 @@
           </el-tabs>
         </div>
       </el-tab-pane>
-      <el-tab-pane label="按示例" name="example">
-        <div class="examples-section">
-          <!-- 顶部操作栏 -->
-          <div class="examples-header">
-            <el-button type="primary" :icon="Plus" @click="handleAddExample">
-              添加示例
-            </el-button>
-            <el-select
-              v-model="selectedExampleFilter"
-              placeholder="全部示例"
-              class="example-filter-select"
-              clearable
-            >
-              <el-option label="全部示例" value="all" />
-              <el-option label="Zero-Shot" value="zero-shot" />
-              <el-option label="One-Shot" value="one-shot" />
-              <el-option label="Few-Shot" value="few-shot" />
-            </el-select>
-          </div>
-
-          <!-- 说明文字 -->
-          <div class="examples-intro">
-            <p>
-              示例库包含三种类型: Zero-Shot (零样本)、One-Shot (单样本) 和
-              Few-Shot (少样本)
-            </p>
-          </div>
-
-          <!-- 示例类型展示 -->
-          <div class="example-types-container">
-            <!-- Zero-Shot 示例 -->
-            <el-card class="example-type-card zero-shot-card" shadow="hover">
-              <div class="example-type-header">
-                <el-tag class="example-type-tag zero-shot-tag" size="large"
-                  >zero-shot</el-tag
-                >
-              </div>
-              <div class="example-type-content">
-                <div class="example-io-section">
-                  <div class="example-io-label">输入 (INPUT)</div>
-                  <div class="example-io-content">
-                    {{ zeroShotExample.input }}
-                  </div>
-                </div>
-                <div class="example-io-section">
-                  <div class="example-io-label">输出 (OUTPUT)</div>
-                  <div class="example-io-content">
-                    {{ zeroShotExample.output }}
-                  </div>
-                </div>
-                <div class="example-description">
-                  <div class="description-label">说明</div>
-                  <div class="description-content">
-                    Zero-Shot示例: 不需要提供任何参考示例,直接执行任务
-                  </div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- One-Shot 示例 -->
-            <el-card class="example-type-card one-shot-card" shadow="hover">
-              <div class="example-type-header">
-                <el-tag
-                  class="example-type-tag one-shot-tag"
-                  size="large"
-                  type="warning"
-                  >one-shot</el-tag
-                >
-              </div>
-              <div class="example-type-content">
-                <div class="example-io-section">
-                  <div class="example-io-label">输入 (INPUT)</div>
-                  <div class="example-io-content">
-                    <div class="example-reference">
-                      示例: 输入: {{ oneShotExample.reference.input }} 输出:
-                      {{ oneShotExample.reference.output }}
-                    </div>
-                    <div class="example-task">
-                      现在请翻译: {{ oneShotExample.task }}
-                    </div>
-                  </div>
-                </div>
-                <div class="example-io-section">
-                  <div class="example-io-label">输出 (OUTPUT)</div>
-                  <div class="example-io-content">
-                    {{ oneShotExample.output }}
-                  </div>
-                </div>
-                <div class="example-description">
-                  <div class="description-label">说明</div>
-                  <div class="description-content">
-                    One-Shot示例: 提供一个参考示例来指导AI理解任务格式
-                  </div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- Few-Shot 示例 -->
-            <el-card class="example-type-card few-shot-card" shadow="hover">
-              <div class="example-type-header">
-                <el-tag
-                  class="example-type-tag few-shot-tag"
-                  size="large"
-                  type="success"
-                  >few-shot</el-tag
-                >
-              </div>
-              <div class="example-type-content">
-                <div class="example-io-section">
-                  <div class="example-io-label">输入 (INPUT)</div>
-                  <div class="example-io-content">
-                    <div
-                      v-for="(ref, index) in fewShotExample.references"
-                      :key="index"
-                      class="example-reference"
-                    >
-                      示例{{ index + 1 }}: 输入: {{ ref.input }} 输出:
-                      {{ ref.output }}
-                    </div>
-                    <div class="example-task">
-                      现在请翻译: {{ fewShotExample.task }}
-                    </div>
-                  </div>
-                </div>
-                <div class="example-io-section">
-                  <div class="example-io-label">输出 (OUTPUT)</div>
-                  <div class="example-io-content">
-                    {{ fewShotExample.output }}
-                  </div>
-                </div>
-                <div class="example-description">
-                  <div class="description-label">说明</div>
-                  <div class="description-content">
-                    Few-Shot示例: 提供多个示例让AI学习模式和规律
-                  </div>
-                </div>
-              </div>
-            </el-card>
-          </div>
-        </div>
-      </el-tab-pane>
     </el-tabs>
 
-    <!-- 添加示例弹层 -->
-    <el-dialog
-      v-model="addExampleDialogVisible"
-      title="添加示例"
-      width="600px"
-      :close-on-click-modal="false"
-      class="add-example-dialog"
-    >
-      <div class="add-example-form">
-        <div class="form-section">
-          <label class="form-label">类型</label
-          ><el-radio-group v-model="newExample.type" class="type-radio-group"
-            ><el-radio label="zero-shot">Zero-Shot</el-radio
-            ><el-radio label="one-shot">One-Shot</el-radio
-            ><el-radio label="few-shot">Few-Shot</el-radio></el-radio-group
-          >
-        </div>
-        <div class="form-section">
-          <label class="form-label">输入</label
-          ><el-input
-            v-model="newExample.input"
-            type="textarea"
-            :rows="4"
-            placeholder="输入示例..."
-            class="form-textarea"
-          />
-        </div>
-        <div class="form-section">
-          <label class="form-label">输出</label
-          ><el-input
-            v-model="newExample.output"
-            type="textarea"
-            :rows="4"
-            placeholder="期望的输出..."
-            class="form-textarea"
-          />
-        </div>
-        <div class="form-section">
-          <label class="form-label">说明</label
-          ><el-input
-            v-model="newExample.description"
-            type="textarea"
-            :rows="3"
-            placeholder="(可选)解释这个示例的作用..."
-            class="form-textarea"
-          />
-        </div>
-      </div>
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="handleCancelAddExample">取消</el-button
-          ><el-button type="primary" @click="handleConfirmAddExample"
-            >添加</el-button
-          >
-        </div>
-      </template>
-    </el-dialog>
+
   </div>
 </template>
 
@@ -415,9 +302,9 @@ const emit = defineEmits(["select-example", "select-framework"]);
 // Tab 状态
 const activeTab = ref("framework");
 const activeFrameworkTab = ref("basic");
+const activeExampleTab = ref("zeroshot");
 
 // 示例相关状态
-const selectedExampleFilter = ref("all");
 
 // 示例数据（简化为复用原文件中的数据）
 const zeroShotExample = ref({
@@ -524,6 +411,24 @@ const currentFewShotExamples = computed(() => {
 
 // 基础框架数据
 const basicFrameworks = ref([
+  {
+    id: "taste",
+    name: "TASTE",
+    abbreviation: "TA",
+    description: "适合产品说明与技术文档，注重风格与受众",
+    difficulty: "中等",
+    category: "结构化",
+    iconColor: "#e91e63",
+  },
+  {
+    id: "5w1h",
+    name: "5W1H",
+    abbreviation: "5W",
+    description: "经典的六何分析法，适合报告与需求分析",
+    difficulty: "简单",
+    category: "分析",
+    iconColor: "#00bcd4",
+  },
   {
     id: "crispe",
     name: "CRISPE",
@@ -643,46 +548,7 @@ const handleSelectExample = (type) => {
   emit("select-example", type);
 };
 
-// 添加示例弹层相关状态
-const addExampleDialogVisible = ref(false);
-const newExample = ref({
-  type: "few-shot",
-  input: "",
-  output: "",
-  description: "",
-});
 
-const handleAddExample = () => {
-  newExample.value = {
-    type: "few-shot",
-    input: "",
-    output: "",
-    description: "",
-  };
-  addExampleDialogVisible.value = true;
-};
-const handleCancelAddExample = () => {
-  addExampleDialogVisible.value = false;
-};
-const handleConfirmAddExample = () => {
-  if (!newExample.value.input.trim()) {
-    ElMessage.warning("请输入示例输入内容");
-    return;
-  }
-  if (!newExample.value.output.trim()) {
-    ElMessage.warning("请输入期望的输出内容");
-    return;
-  }
-  console.log("添加示例:", newExample.value);
-  ElMessage.success("示例添加成功");
-  addExampleDialogVisible.value = false;
-  newExample.value = {
-    type: "few-shot",
-    input: "",
-    output: "",
-    description: "",
-  };
-};
 
 const getDifficultyType = (difficulty) => {
   const typeMap = { 简单: "success", 中等: "warning", 困难: "danger" };
@@ -843,14 +709,20 @@ const getOutputClass = (type) => {
 
 .framework-card.el-card-content {
   display: flex;
-  gap: 16px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.framework-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .framework-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -858,23 +730,10 @@ const getOutputClass = (type) => {
 }
 
 .framework-icon .icon-text {
-  font-size: 20px;
+  font-size: 14px;
   font-weight: 700;
   color: #ffffff;
   line-height: 1;
-}
-
-.framework-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.framework-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-  gap: 12px;
 }
 
 .framework-name {
@@ -893,7 +752,7 @@ const getOutputClass = (type) => {
   font-size: 12px;
   color: #606266;
   line-height: 1.6;
-  margin-bottom: 8px;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
