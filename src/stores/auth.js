@@ -5,11 +5,11 @@ import router from '@/router';
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: null,
-    user: null,
     loading: false,
     userInfo: null,
     isHideUser: false,
     isLoginDialogVisible: false,
+    iframeMessage: null,
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.token)
@@ -21,12 +21,16 @@ export const useAuthStore = defineStore('auth', {
       this.userInfo = result.data;
       this.isLoginDialogVisible = false;
       console.log('用户信息', jumpObj);
+
+      if(this.iframeMessage){
+        return;
+      }
       
       // 携带url跳转--取url之后的所有参数
       const fullUrl = window.location.href;
 
       // 没有携带url参数，则跳转首页
-      if (!jumpObj.url){
+      if (!jumpObj.url) {
         router.push({ path: '/home' });
         return;
       }
@@ -57,6 +61,7 @@ export const useAuthStore = defineStore('auth', {
         query: queryObj
       });
     },
+    // 存token
     async setToken(query) {
       this.loading = true;
       try {
@@ -72,12 +77,25 @@ export const useAuthStore = defineStore('auth', {
         this.loading = false;
       }
     },
-    logout() {
-      this.token = null;
-      this.user = null;
+    // 退出登录
+    async logout () {
+      await authApi.ycytLogout().then(() => {
+        sessionStorage.removeItem('Authorization')
+        this.token = null;
+        this.userInfo = null;
+        this.isLoginDialogVisible = true;
+        // 跳转到登录页或刷新
+        router.push('/').catch(() => { window.location.reload(); });
+      }).catch(() => {});
     },
+    // 设置登录弹窗显示隐藏
     setLoginDialogVisible(visible) {
       this.isLoginDialogVisible = visible;
+    },
+    // 处理来自父窗口的消息
+    setTframeMeessage(data) {
+      this.iframeMessage = data;
     }
-  }
+  },
+  persist: true
 });

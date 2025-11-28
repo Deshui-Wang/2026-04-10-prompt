@@ -1,17 +1,50 @@
 
 import request from "@/utils/axios";
 
-// 新增or更新
-export const aiPromptTrainSave = () => {
+
+// 广场 -- 获取分类
+export const queryCategories = (params) => {
   return request(
-    "/api-ai/aiPromptTrain/save",
-    {},
+    "/api-ai/ai-prompt-square/query-prompt-classification",
+    params,
+    {
+      method: "get",
+    }
+  );
+}
+
+// 广场 -- 获取模板
+export const queryTemplates = (params) => {
+  return request(
+    "/api-ai/ai-prompt-square/query-prompt-page",
+    params,
     {
       method: "post",
     }
   );
 }
 
+// 工作台 -- 新增or更新
+export const aiPromptAssetSave = (params) => {
+  return request(
+    "/api-ai/aiPromptAsset/save",
+    params,
+    {
+      method: "post",
+    }
+  );
+}
+
+// 工作台 -- 获取历史版本
+export const aiPromptAssetqueryHistory = (params) => {
+  return request(
+    "/api-ai/aiPromptAsset/queryHistory",
+    params,
+    {
+      method: "post",
+    }
+  );
+}
 
 
 

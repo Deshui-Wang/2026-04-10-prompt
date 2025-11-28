@@ -14,7 +14,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 9000,
+    port: 3000,
     strictPort: false,
     host: '0.0.0.0',
     open: true

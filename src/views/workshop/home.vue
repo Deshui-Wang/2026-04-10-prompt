@@ -148,8 +148,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from "vue";
-import { ElMessage } from "element-plus";
+import { ref, computed, watch, onBeforeUnmount, onMounted } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { Promotion, Clock, ArrowDown, Guide, Loading, CaretBottom } from "@element-plus/icons-vue";
 import GeneratePrompt from "./components/GeneratePrompt.vue";
 import StandardTemplateDialog from "@/components/StandardTemplateDialog.vue";
@@ -773,6 +773,8 @@ const formatDisplayTime = (date) => {
   return target.toLocaleString();
 };
 
+
+// 提交版本
 const handleSubmitVersion = () => {
   if (submitVersionDisabled.value) {
     ElMessage.warning("请先完善当前任务内容");
@@ -780,43 +782,53 @@ const handleSubmitVersion = () => {
   }
   const summary = promptInput.value.trim();
 
+  // 提交版本输入一个标题
+  ElMessageBox.prompt("请输入提示词标题", "提交版本", {
+    confirmButtonText: "提交",
+    cancelButtonText: "取消",
+    inputValue: "",
+  })
+    .then(({ value }) => {
+      submitPromptVersion(value);
+    })
+    .catch(() => {
+      ElMessage.info("已取消提交");
+    });
+};
+// 提交提示词版本到后端
+const submitPromptVersion = (title) => {
   const params = {
-      // "creatorId": 0,//操作人id
-      // "dr": 0,//删除标志：0：正常；1：删除
-      // "id": 0,
-      // "md5": "",//提示词内容md5值
-      // "promptAnswer": "",//提示词参考答案
       "promptContent": promptInput.value.trim(),//提示词内容
-      // "promptScore": 0,//提示词分数
-      // "promptScoreContent": "",//提示词评分内容
-      // "promptTag": "",//标签内容
-      "promptTitle": "提示词标题",//提示词标题
-      // "questionId": 0,//试题id
+      "promptTitle": title,//提示词标题
       "type": 0,//提示词类别 0：工作台；1：资源库
   };
-  
-  console.log("params", params);
-  promptApi.aiPromptTrainSave(params).then((res) => {
-    console.log("提示词版本保存结果", res);
+  promptApi.aiPromptAssetSave(params).then((res) => {
+    getHistoryList();
+    ElMessage.success("保存成功");
   }).catch((error) => {
     console.error("提示词版本保存失败", error);
   });
-  return
-
-
-
-  const record = {
-    id: `history-${Date.now()}`,
-    projectId: currentProjectId.value,
-    project: currentProjectName.value,
-    summary: summary || "未填写内容",
-    content: promptInput.value.trim(),
-    timestamp: new Date().toISOString(),
-  };
-  record.displayTime = formatDisplayTime(record.timestamp);
-  projectHistory.value.unshift(record);
-  ElMessage.success("已保存为历史版本");
 };
+// 获取历史版本列表
+const getHistoryList = () => {
+  promptApi.aiPromptAssetqueryHistory().then((res) => {
+    console.log("历史版本列表", res);
+    if (res && Array.isArray(res.data)) {
+      projectHistory.value = res.data.map((item) => ({
+        id: item.id,
+        projectId: item.projectId,
+        project: item.promptTitle,
+        summary: item.promptContent || "未填写内容",
+        content: item.promptContent,
+        timestamp: item.createTime,
+        displayTime: formatDisplayTime(item.createTime),
+      }));
+      
+    }
+  }).catch((error) => {
+    console.error("获取历史版本列表失败", error);
+  });
+}
 
 const handleHistoryCommand = (historyId) => {
   if (historyId === "empty") return;
@@ -878,6 +890,11 @@ watch(
     }
   }
 );
+
+onMounted(() => {
+  // 获取历史版本列表
+  getHistoryList();
+});
 </script>
 
 <style scoped>

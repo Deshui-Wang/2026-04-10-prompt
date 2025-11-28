@@ -2,6 +2,8 @@ import axios from "axios";
 import { ElMessage } from "element-plus";
 import router from "@/router";
 import qs from 'qs';
+import { useAuthStore } from '@/stores/auth';
+
 const list = [
   'api-sys/oauth/token',
   'api-oauth/v1/oauth/v2/oauth/token',
@@ -86,7 +88,12 @@ axios.interceptors.response.use(
           break;
         case 401:
           window.parent.postMessage({ type: 'tokenExpired' }, '*');
+          const authStore = useAuthStore();
+          authStore.setLoginDialogVisible = true;
+          authStore.token = null;
+          authStore.userInfo = null;
           sessionStorage.removeItem('Authorization')
+          router.push('/promptSquare').catch(() => { window.location.reload(); });
           // localStorage.clear();
           // sessionStorage.clear();
           ElMessage.error({

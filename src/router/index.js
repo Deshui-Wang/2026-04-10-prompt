@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 const routes = [
   {
     path: '/',
-    redirect: '/home'
+    redirect: '/promptSquare'
   },
   {
     path: '/_L',
@@ -14,6 +14,16 @@ const routes = [
     path: '/home',
     name: 'PromptHome',
     component: () => import('@/views/workshop/home.vue')
+  },
+  {//广场
+    path: '/promptSquare',
+    name: 'PromptSquare',
+    component: () => import('@/views/promptSquare/index.vue')
+  },
+  {//题库
+    path: '/questionBank',
+    name: 'questionBank',
+    component: () => import('@/views/questionBank/index.vue')
   },
   {
     path: '/prompt-training',

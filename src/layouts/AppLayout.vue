@@ -1,6 +1,6 @@
 ﻿<template>
   <div class="app-body">
-    <aside :class="['sidebar', { collapsed: isCollapsed }]">
+    <aside :class="['sidebar', { collapsed: isCollapsed }]" v-if="!authStore.iframeMessage || authStore.iframeMessage.tab==1">
       <!-- Logo区域 -->
       <div class="sidebar-header">
         <div class="logo-container">
@@ -33,6 +33,17 @@
         :unique-opened="true"
         @select="handleMenuSelect"
       >
+        <el-menu-item index="/promptSquare" class="menu-item-custom" v-if="!authStore.iframeMessage || authStore.iframeMessage.tab!=1">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><Opportunity /></el-icon>
+              </div>
+              <span class="menu-text">广场</span>
+            </div>
+          </template>
+        </el-menu-item>
+
         <el-menu-item index="/home" class="menu-item-custom">
           <template #title>
             <div class="menu-item-content">
@@ -62,6 +73,17 @@
                 <el-icon><Collection /></el-icon>
               </div>
               <span class="menu-text">资产库</span>
+            </div>
+          </template>
+        </el-menu-item>
+
+        <el-menu-item index="/questionBank" class="menu-item-custom" v-if="authStore.userInfo?.username == 'zjf'">
+          <template #title>
+            <div class="menu-item-content">
+              <div class="menu-icon">
+                <el-icon><FolderOpened /></el-icon>
+              </div>
+              <span class="menu-text">题库</span>
             </div>
           </template>
         </el-menu-item>
@@ -129,16 +151,27 @@
       <div class="sidebar-footer" v-if="!authStore.isHideUser">
         <!-- 用户信息区域 -->
         <div class="user-info-section">
-          <div class="user-profile">
-            <el-avatar :icon="UserFilled" :size="40" class="user-avatar" />
-            <div class="user-details">
-              <div class="user-name">{{ authStore.userInfo?.nickname }}</div>
-              <!-- <div class="user-role">{{ authStore.userInfo.userType }}</div> -->
+          <el-popover
+            placement="top"
+            width="160"
+            trigger="hover"
+            popper-class="user-popover"
+          >
+            <div class="popover-menu">
+              <div class="popover-item" @click="handleLogout">退出</div>
             </div>
-          </div>
-          
-          <div class="user-actions">
-          </div>
+            <template #reference>
+              <div class="user-profile">
+                <el-avatar :src="authStore.userInfo?.headImgUrl" :size="40" class="user-avatar" v-if="authStore.userInfo?.headImgUrl"/>
+                <el-avatar :icon="UserFilled" :size="40" class="user-avatar" v-else/>
+                <div class="user-details">
+                  <div class="user-name" v-if="authStore.userInfo">{{ authStore.userInfo?.nickname }}</div>
+                  <div class="user-name" v-else>立即登录</div>
+                  <!-- <div class="user-role">{{ authStore.userInfo.userType }}</div> -->
+                </div>
+              </div>
+            </template>
+          </el-popover>
         </div>
         
         <!-- 版本信息 -->
@@ -164,8 +197,8 @@
       :close-on-press-escape="false"
       :show-close="false"
     >
-      <div>
-        <form class="w-full">
+      <div class="login_dialog">
+        <form class="_form">
           <el-input size="large" v-model="form.userName" placeholder="用户名" @keyup.enter="goLogin"/>
           <el-input size="large" type="password" show-password v-model="form.passWord" placeholder="密码" autocomplete="new-password" @keyup.enter="goLogin"/>
         </form>
@@ -183,7 +216,7 @@
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { UserFilled, MagicStick, Tools, Reading, TrendCharts, Document, User, Star, Promotion, EditPen, Collection, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
+import { UserFilled, MagicStick, Tools, Reading, TrendCharts, Document, User, Star, Opportunity, Promotion, FolderOpened, EditPen, Collection, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/stores/auth';
 import { authApi } from '@/api';
 
@@ -256,7 +289,9 @@ const goLogin = async () => {
     const result = await authApi.ycytAccountToken(data);
     if (result.code == 0) {
       sessionStorage.setItem("Authorization", result.data.access_token);
-      await authStore.setToken(route.query);
+      await authStore.setToken({
+        token: result.data.access_token,
+      });
     } else {
       ElMessage.error(result.msg || result.resp_msg);
     }
@@ -266,8 +301,18 @@ const goLogin = async () => {
 };
 
 onMounted(() => {
-  authStore.setLoginDialogVisible(!authStore.userInfo);
+  authStore.setLoginDialogVisible(!authStore.token);
 });
+
+// 退出登录处理
+const handleLogout = async () => {
+  try {
+    await authStore.logout();
+  } catch (e) {
+    console.error('退出失败', e);
+    ElMessage.error('退出失败');
+  }
+};
 </script>
 
 <style scoped>
@@ -645,12 +690,6 @@ onMounted(() => {
   line-height: 1.4;
 }
 
-.user-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .mode-selector {
   flex: 1;
 }
@@ -714,6 +753,31 @@ onMounted(() => {
   border-color: rgba(180, 200, 255, 0.3);
 }
 
+/* 用户弹出菜单 */
+.user-popover {
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(90,123,200,0.12) !important;
+  padding: 6px !important;
+}
+.popover-menu {
+  display: flex;
+  flex-direction: column;
+}
+.popover-item {
+  padding: 8px 12px;
+  font-size: 14px;
+  color: #314e8a;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.popover-item:hover {
+  background: rgba(90,123,200,0.08);
+}
+.user-menu-btn {
+  padding: 4px;
+  color: #5A7BC8;
+}
+
 /* ========== Content ========== */
 .content {
   flex: 1;
@@ -753,6 +817,20 @@ onMounted(() => {
 .fade-leave-to {
   opacity: 0;
   transform: translateY(10px);
+}
+
+/* ============   登录窗口  ================ */
+.login_dialog{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+.login_dialog ._form{
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
 }
 
 </style>
