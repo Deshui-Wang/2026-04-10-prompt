@@ -3,13 +3,13 @@
     <div class="left-home-container">
       <!-- 标题 -->
       <div class="section-header">
-        <h3 class="section-title">工作参照</h3>
+        <h3 class="section-title">操作参照</h3>
       </div>
 
 
       <text-comp v-if="taskType === 'text'" @select-framework="onSelectFramework" @select-example="onSelectExample" />
       <visual-comp v-if="taskType === 'visual'" @select-framework="onSelectFramework" @select-example="onSelectExample" />
-      <dialogue-comp v-if="taskType === 'dialogue'" @select-framework="onSelectFramework" @select-example="onSelectExample" />
+      <dialogue-comp v-if="taskType === 'dialogue'" @select-scenario="onSelectScenario" />
 
     </div>
   </el-card>
@@ -21,7 +21,7 @@ import TextComp from './textComp.vue';
 import VisualComp from './visualComp.vue';
 import DialogueComp from './dialogueComp.vue';
 
-const emit = defineEmits(["select-example", "select-framework"]);
+const emit = defineEmits(["select-example", "select-framework", "select-scenario"]);
 const props = defineProps({
   taskType: {
     type: String,
@@ -31,6 +31,7 @@ const props = defineProps({
 
 const onSelectFramework = (payload) => emit('select-framework', payload);
 const onSelectExample = (payload) => emit('select-example', payload);
+const onSelectScenario = (payload) => emit('select-scenario', payload);
 
 </script>
 

@@ -73,7 +73,7 @@
       <!-- 右侧：生成后的 Prompt（只有在存在优化时展示） -->
       <el-col v-if="hasOptimizedPrompt" :span="12" class="panel-column">
         <div class="panel-header">
-          <div class="panel-title">AI优化后提示词的模型回复</div>
+          <div class="panel-title">AI优化提示词的模型回复</div>
         </div>
 
         <el-card class="result-card" shadow="never">
@@ -849,7 +849,7 @@ onBeforeUnmount(() => {
 
 .panel-title {
   display: flex;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: #303133;
 }

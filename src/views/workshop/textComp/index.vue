@@ -4,61 +4,41 @@
       <!-- 左侧任务描述 -->
       <div class="task-description">
         <div class="task-title-row">
-          <h3 class="task-title">输入提示词</h3>
+          <h3 class="task-title">输入 Prompt</h3>
           <div class="mode-buttons">
-            <el-popover
-              :visible="modelPopoverVisible"
-              @visible-change="(val) => (modelPopoverVisible = val)"
-              trigger="click"
-              placement="bottom-start"
-              :width="420"
-              popper-class="model-popover"
-            >
-              <template #reference>
-                <div
-                  class="model-selector"
-                  :class="{ 'is-open': modelPopoverVisible }"
-                >
-                  <div class="model-info">
-                    <p class="model-name">{{ selectedModel.label }}</p>
-                  </div>
-                  <el-icon class="model-caret">
-                    <CaretBottom />
-                  </el-icon>
+            <el-dropdown trigger="click" @command="handleModelChange">
+              <div class="model-selector">
+                <div class="model-avatar">{{ selectedModel.badge }}</div>
+                <div class="model-info">
+                  <p class="model-name">{{ selectedModel.label }}</p>
+                  <p class="model-subtitle">{{ selectedModel.description }}</p>
                 </div>
-              </template>
-
-              <div class="model-popover-content">
-                <el-scrollbar class="model-popover-list">
-                  <el-empty
-                    v-if="!filteredModelOptions.length"
-                    description="暂无匹配模型"
-                  />
-                  <el-radio-group
-                    v-else
-                    class="model-radio-group"
-                    :model-value="selectedModelValue"
-                    @change="handleModelChange"
-                  >
-                    <el-radio
-                      v-for="model in filteredModelOptions"
-                      :key="model.value"
-                      :label="model.value"
-                    >
-                      <div class="model-option">
-                        <div class="model-option-avatar">
-                          {{ model.badge }}
-                        </div>
-                        <div class="model-option-info">
-                          <p class="model-option-name">{{ model.label }}</p>
-                          <p class="model-option-desc">{{ model.description }}</p>
-                        </div>
-                      </div>
-                    </el-radio>
-                  </el-radio-group>
-                </el-scrollbar>
+                <el-icon class="model-caret">
+                  <CaretBottom />
+                </el-icon>
               </div>
-            </el-popover>
+              <template #dropdown>
+                <el-dropdown-menu class="model-dropdown">
+                  <el-dropdown-item
+                    v-for="model in filteredModelOptions"
+                    :key="model.value"
+                    :command="model.value"
+                    :class="{ 'is-active': model.value === selectedModelValue }"
+                  >
+                    <div class="model-option">
+                      <div class="model-option-avatar">{{ model.badge }}</div>
+                      <div>
+                        <p class="model-option-name">{{ model.label }}</p>
+                        <p class="model-option-desc">{{ model.description }}</p>
+                      </div>
+                    </div>
+                    <el-icon v-if="model.value === selectedModelValue">
+                      <Check />
+                    </el-icon>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
       </div>
@@ -210,8 +190,17 @@
                 </div>
                 <el-input v-model="optimizeInputModel" type="textarea" :rows="3" class="optimize-textarea" placeholder="例如：进一步结构化；强调输出格式；参考某种写作风格等" />
                 <div class="optimize-actions">
-                  <el-button type="primary" size="small" :disabled="!canOptimize || isBusy" :loading="isBusy && currentAction === 'optimize'" @click="startOptimize">开始优化</el-button>
-                  <el-button size="small" @click="cancelOptimize">取消</el-button>
+                  <el-button 
+                    color="#6366f1" 
+                    size="default" 
+                    :icon="MagicStick"
+                    :disabled="!canOptimize || isBusy" 
+                    :loading="isBusy && currentAction === 'optimize'" 
+                    @click="startOptimize"
+                    class="start-optimize-btn"
+                  >
+                    开始优化
+                  </el-button>
                 </div>
               </div>
             </div>
@@ -228,7 +217,7 @@
 </template>
 
 <script setup>
-import { Promotion, Loading, CaretBottom } from '@element-plus/icons-vue';
+import { Promotion, Loading, CaretBottom, Check, MagicStick } from '@element-plus/icons-vue';
 import GeneratePrompt from '../components/GeneratePrompt.vue';
 
 const props = defineProps({
@@ -571,157 +560,85 @@ const optimizeInputModel = computed({
 }
 
 .model-selector {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid #e4e7ed;
-  border-radius: 12px;
-  background: #f8fafc;
+  background: rgba(92, 141, 255, 0.08);
+  border-radius: 999px;
+  padding: 8px 16px;
+  border: 1px solid rgba(92, 141, 255, 0.2);
   cursor: pointer;
-  min-width: 280px;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  min-width: 280px;
 }
 
-.model-selector:hover,
-.model-selector.is-open {
-  border-color: #409eff;
-  background: #fff;
-  box-shadow: 0 8px 18px rgba(64, 158, 255, 0.15);
+.model-selector:hover {
+  box-shadow: 0 4px 20px rgba(92, 141, 255, 0.18);
 }
 
 .model-avatar,
 .model-option-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #5c8dff, #7d6bff);
   color: #fff;
-  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
-}
-
-.model-option-avatar {
-  width: 44px;
-  height: 44px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .model-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   flex: 1;
 }
 
 .model-name {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #2f3d66;
 }
 
 .model-subtitle {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: #909399;
+  margin: 0;
+  font-size: 12px;
+  color: #66738f;
 }
 
 .model-caret {
-  color: #909399;
+  color: #5c8dff;
 }
 
-.model-popover :deep(.el-popper__arrow) {
-  display: none;
-}
-
-.model-popover-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.model-popover-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.model-popover-title {
-  margin: 0;
-  font-weight: 600;
-  color: #303133;
-}
-
-.model-popover-desc {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #909399;
-}
-
-.model-popover-list {
-  max-height: 320px;
-}
-
-.model-radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 38px;
-}
-
-.model-radio-group :deep(.el-radio) {
-  padding: 0;
-  margin-right: 0;
-  margin-bottom: 10px;
-  width: 100%;
-  display: flex;
-}
-
-.model-radio-group :deep(.el-radio:last-child) {
-  margin-bottom: 0;
-}
-
-.model-radio-group :deep(.el-radio__input) {
-  margin-top: 10px;
-}
-
-.model-radio-group :deep(.el-radio__label) {
-  width: 100%;
-  display: block;
+.model-dropdown {
+  min-width: 320px;
 }
 
 .model-option {
-  width: 100%;
-  border: 1px solid #ebeef5;
-  border-radius: 12px;
-  padding: 14px 16px;
   display: flex;
-  gap: 12px;
   align-items: center;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.model-option:hover {
-  border-color: #409eff;
-  box-shadow: 0 6px 18px rgba(64, 158, 255, 0.12);
-}
-
-.model-option-info {
-  flex: 1;
+  gap: 12px;
 }
 
 .model-option-name {
   margin: 0;
   font-weight: 600;
-  color: #303133;
+  color: #2f3d66;
 }
 
 .model-option-desc {
-  margin: 4px 0 0;
-  color: #606266;
-  font-size: 13px;
+  margin: 0;
+  font-size: 12px;
+  color: #909399;
+}
+
+.model-dropdown .is-active {
+  background: rgba(92, 141, 255, 0.08);
 }
 
 .task-example {
@@ -1002,8 +919,29 @@ const optimizeInputModel = computed({
 .optimize-actions {
   margin-top: 12px;
   display: flex;
-  gap: 8px;
+  gap: 12px;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.start-optimize-btn {
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  transition: all 0.2s;
+}
+
+.start-optimize-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+}
+
+.cancel-optimize-btn {
+  color: #909399;
+}
+
+.cancel-optimize-btn:hover {
+  color: #606266;
+  background-color: transparent;
 }
 
 .inline-run-result {
