@@ -34,3 +34,14 @@ export const ycytLogout = (params) => {
     }
   );
 };
+
+// 团队列表
+export const getTeamListApi = (params) => {
+  return request(
+    "/api-ai/ai/agentTeamSpaces/list",
+    params,
+    {
+      method: "post",
+    },
+  );
+};

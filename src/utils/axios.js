@@ -89,7 +89,7 @@ axios.interceptors.response.use(
         case 401:
           window.parent.postMessage({ type: 'tokenExpired' }, '*');
           const authStore = useAuthStore();
-          authStore.setLoginDialogVisible = true;
+          authStore.setLoginDialogVisible(true);
           authStore.token = null;
           authStore.userInfo = null;
           sessionStorage.removeItem('Authorization')

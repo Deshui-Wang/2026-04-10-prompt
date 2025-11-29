@@ -7,8 +7,8 @@
       </div>
 
 
-      <text-comp v-if="taskType === 'text'" @select-framework="onSelectFramework" @select-example="onSelectExample" />
-      <visual-comp v-if="taskType === 'visual'" @select-framework="onSelectFramework" @select-example="onSelectExample" />
+      <text-comp v-if="taskType === 'text'" @select-framework="onSelectFramework" />
+      <visual-comp v-if="taskType === 'visual'" @select-framework="onSelectFramework" />
       <dialogue-comp v-if="taskType === 'dialogue'" @select-scenario="onSelectScenario" />
 
     </div>
@@ -21,7 +21,7 @@ import TextComp from './textComp.vue';
 import VisualComp from './visualComp.vue';
 import DialogueComp from './dialogueComp.vue';
 
-const emit = defineEmits(["select-example", "select-framework", "select-scenario"]);
+const emit = defineEmits(["select-framework", "select-scenario"]);
 const props = defineProps({
   taskType: {
     type: String,
@@ -30,7 +30,6 @@ const props = defineProps({
 });
 
 const onSelectFramework = (payload) => emit('select-framework', payload);
-const onSelectExample = (payload) => emit('select-example', payload);
 const onSelectScenario = (payload) => emit('select-scenario', payload);
 
 </script>

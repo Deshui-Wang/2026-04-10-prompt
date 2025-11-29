@@ -3,20 +3,6 @@ import { useAuthStore } from "@/stores/auth";
 
 const userStore = useAuthStore();
 
-// 使用示例（在 Vue 组件中）:
-// import { ref } from 'vue'
-// import { fetchSSE } from '@/utils/workflow'
-// const btnLoading = ref(false)
-// const { stop } = await fetchSSE('/api-ai/bot/sse/botSSEWorkflows', {
-//   prompt: 'hello',
-//   onStart: () => { console.log('started') },
-//   onChunk: (chunk) => { console.log('chunk', chunk) },
-//   onFinish: () => { console.log('finished') },
-//   onError: (e) => { console.error(e) }
-// }, btnLoading)
-// // 中止调用
-// stop()
-
 /**
  * 发送 SSE 请求的通用方法
  * @param {string} url - 请求路径（不包含 base api）
@@ -42,8 +28,9 @@ export const fetchSSE = async (url, params = {}, btnLoading) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: token ? `bearer ${token}` : undefined,
-        Accept: "*/*",
+        "Authorization": token ? `bearer ${token}` : undefined,
+        "Accept": "*/*",
+        "spaceId": userStore.spaceid
       },
       body: JSON.stringify(bodyParams),
       openWhenHidden: true,
@@ -56,7 +43,16 @@ export const fetchSSE = async (url, params = {}, btnLoading) => {
           const parsed = ev?.data ? JSON.parse(ev.data) : null;
           if (onMessage) onMessage(parsed);
 
-          const chunk = parsed?.data?.text;
+          let chunk = null;
+          const evType = parsed?.event;
+          if (evType === 'text_chunk') {
+            chunk = parsed?.data?.text;
+          } else if (evType === 'message') {
+            chunk = parsed?.answer;
+          } else {
+            chunk = parsed?.data?.text || parsed?.answer || null;
+          }
+
           if (chunk && onChunk) onChunk(chunk, parsed);
         } catch (e) {
           if (onError) onError(e);

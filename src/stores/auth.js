@@ -7,6 +7,7 @@ export const useAuthStore = defineStore('auth', {
     token: null,
     loading: false,
     userInfo: null,
+    spaceid: null,
     isHideUser: false,
     isLoginDialogVisible: false,
     iframeMessage: null,
@@ -15,12 +16,25 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => Boolean(state.token)
   },
   actions: {
+    // 获取团队列表
+    async getTeamList () {
+      const result = await authApi.getTeamListApi({ sourceId: '' })
+      const teamList = result?.data || []
+      if (teamList.length) {
+        //默认取第一个团队
+        this.spaceid = teamList[0].id
+      } else {
+        console.error('用户无团队')
+      }
+      return result
+    },
     // 获取用户信息
     async getUserInfo (jumpObj) {
       const result = await authApi.getYcytUserInfo();
       this.userInfo = result.data;
       this.isLoginDialogVisible = false;
       console.log('用户信息', jumpObj);
+      this.getTeamList();
 
       if(this.iframeMessage){
         return;
@@ -83,6 +97,7 @@ export const useAuthStore = defineStore('auth', {
         sessionStorage.removeItem('Authorization')
         this.token = null;
         this.userInfo = null;
+        this.spaceid = null;
         this.isLoginDialogVisible = true;
         // 跳转到登录页或刷新
         router.push('/').catch(() => { window.location.reload(); });

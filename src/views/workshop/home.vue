@@ -45,16 +45,16 @@
             <el-dropdown-menu class="history-dropdown-menu">
               <template v-if="projectHistory.length">
                 <el-dropdown-item
-                  v-for="record in projectHistory"
-                  :key="record.id"
-                  :command="record.id"
+                  v-for="item in projectHistory"
+                  :key="item.id"
+                  :command="item.id"
                   class="history-dropdown-item"
                 >
                   <div class="history-item">
                     <p class="history-item-title">
-                      {{ record.project }} · {{ record.displayTime }}
+                      {{ item.promptTitle }} · {{ formatDisplayTime(item.createTime) }}
                     </p>
-                    <p class="history-item-desc">{{ record.summary }}</p>
+                    <p class="history-item-desc">{{ item.promptContent }}</p>
                   </div>
                 </el-dropdown-item>
               </template>
@@ -69,6 +69,7 @@
       </div>
 
       <div class="feature-actions">
+        <model-select v-model="curModel"/>
         <el-button
           type="primary"
           size="large"
@@ -94,7 +95,6 @@
       <!-- 左侧：示例卡片 -->
       <div class="left-section">
         <LeftHome
-          @select-example="handleSelectExample"
           @select-framework="handleSelectFramework"
           @select-scenario="handleSelectScenario"
           :taskType="taskType"
@@ -106,15 +106,8 @@
         <!-- 文本理解 -->
         <text-comp
           v-if="taskType === 'text'"
-          :inputMode="inputMode"
-          :selectedTemplate="selectedTemplate"
-          :templateForm="templateForm"
-          :templatePreview="templatePreview"
-          :getTagOptions="getTagOptions"
           v-model:promptInput="promptInput"
-          @open-template-dialog="openTemplateDialog"
-          @copy-template-preview="copyTemplatePreview"
-          @submit="handleSubmit"
+          :curModel="curModel"
           @generate-back="handleGenerateBack"
         />
         <!-- 视觉理解 -->
@@ -147,33 +140,191 @@
       <p>页面内容皆由人工智能创作,不代表平台立场</p>
     </div>
 
-    <StandardTemplateDialog
-      v-model="showStandardTemplates"
-      @select="handleStandardTemplateSelect"
-    />
-
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onBeforeUnmount, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Promotion, Clock, ArrowDown, Guide, Loading, CaretBottom } from "@element-plus/icons-vue";
 import GeneratePrompt from "./components/GeneratePrompt.vue";
-import StandardTemplateDialog from "@/components/StandardTemplateDialog.vue";
 import LeftHome from "./leftHome/index.vue";
 import AssistantPanel from "./AssistantPanel.vue";
-
+import modelSelect from "./components/modelSelect.vue";
 import TextComp from "./textComp/index.vue";
 import VisualComp from "./visualComp/index.vue";
 import DialogueComp from "./dialogueComp/index.vue";
 import { promptApi } from "@/api";
+import { frameworkPromptTemplates } from "@/constants/template";
 
-const PENDING_TEMPLATE_STORAGE_KEY = "workshop_selected_template_id";
 
-// 输入模式：自由输入 或 按模板输入
-const inputMode = ref("free");
-const showStandardTemplates = ref(false);
+const TASK_TYPE_LABEL_MAP = {
+  text: "文本理解",
+  visual: "视觉理解",
+  dialogue: "多轮对话",
+  image: "文生图",
+  video: "文生视频",
+};
+const taskType = ref("text");// 任务类型
+// 任务类型标签
+const taskTypeLabel = computed(
+  () => `类型：${TASK_TYPE_LABEL_MAP[taskType.value] || "文本理解"}`
+);
+// 任务类型选择
+const handleTaskTypeCommand = (type) => {
+  if (!type) return;
+  taskType.value = type;
+};
+
+const curModel = ref("qwen-max-latest");// 当前选择模型
+
+const promptInput = ref(""); // 提示词输入
+const projectHistory = ref([]);// 历史版本列表
+// 提交版本按钮禁用状态
+const submitVersionDisabled = computed(() => {
+  return !promptInput.value.trim();
+});
+const showAssistantPanel = ref(false);// 是否显示辅助功能面板
+// 辅助功能按钮文字
+const assistantButtonLabel = computed(() =>
+  showAssistantPanel.value ? "关闭辅助功能" : "辅助功能"
+);
+
+const assistantContentModified = ref(false);// 辅助功能面板相关内容修改状态
+const lastAnalysisContent = ref("");// 上次分析时的内容快照
+
+// 获取历史版本列表
+const getHistoryList = () => {
+  promptApi.aiPromptAssetqueryHistory().then((res) => {
+    if (res && Array.isArray(res.data)) {
+      projectHistory.value = res.data;
+    }
+  }).catch((error) => {
+    console.error("获取历史版本列表失败", error);
+  });
+}
+// 历史版本选择回填
+const handleHistoryCommand = (historyId) => {
+  if (historyId === "empty") return;
+  const record = projectHistory.value.find((item) => item.id === historyId);
+  if (record) {
+    promptInput.value = record.promptContent;
+  }
+};
+// 格式化显示时间
+const formatDisplayTime = (date) => {
+  const target = typeof date === "string" ? new Date(date) : date;
+  return target.toLocaleString();
+};
+// 提交版本
+const handleSubmitVersion = () => {
+  if (submitVersionDisabled.value) {
+    ElMessage.warning("请先完善当前任务内容");
+    return;
+  }
+  // 提交版本输入一个标题
+  ElMessageBox.prompt("请输入提示词标题", "提交版本", {
+    confirmButtonText: "提交",
+    cancelButtonText: "取消",
+    inputValue: "",
+  })
+    .then(({ value }) => {
+      submitPromptVersion(value);
+    })
+    .catch(() => {
+      
+    });
+};
+// 提交提示词版本到后端
+const submitPromptVersion = (title) => {
+  const params = {
+    "promptContent": promptInput.value.trim(),//提示词内容
+    "promptTitle": title,//提示词标题
+    "type": 0,//提示词类别 0：工作台；1：资源库
+  };
+  promptApi.aiPromptAssetSave(params).then((res) => {
+    if(res && res.code === 200)
+    getHistoryList();
+    ElMessage.success("保存成功");
+  }).catch((error) => {
+    console.error("提示词版本保存失败", error);
+  });
+};
+// 切换辅助功能面板显示状态
+const toggleAssistantPanel = () => {
+  showAssistantPanel.value = !showAssistantPanel.value;
+};
+// 处理分析开始事件
+const handleAnalysisStarted = () => {
+  // 保存当前内容快照
+  lastAnalysisContent.value = promptInput.value;
+  assistantContentModified.value = false;
+};
+
+
+const showGenerateSection = ref(false);// 是否展示生成提示词区域
+
+// 插入示例
+const buildFewShotPrompt = (selection) => {
+  if (!selection?.examples?.length) return "";
+  const header = `# ${selection.name}\n共${
+    selection.count
+  }个示例（${selection.id.replace("fewshot-", "")}）`;
+  const body = selection.examples
+    .map((example, index) => {
+      return [
+        `示例 ${index + 1}`,
+        `输入：${example.input}`,
+        `输出：${example.output}`,
+      ].join("\n");
+    })
+    .join("\n\n");
+  return `${header}\n\n${body}`;
+};
+// 选择框架或模板
+const handleSelectFramework = (payload) => {
+  if (!payload) return;
+  showGenerateSection.value = false;
+
+  if (frameworkPromptTemplates[payload.id]) {
+    promptInput.value = frameworkPromptTemplates[payload.id];
+    return;
+  }
+
+  if (payload.type === "template" && payload.prompt) {
+    promptInput.value = payload.prompt;
+    return;
+  }
+
+  if (payload.type === "fewshot") {
+    promptInput.value = buildFewShotPrompt(payload);
+    return;
+  }
+  promptInput.value = payload.description || "";
+};
+
+
+
+
+
+
+
+// 监听promptInput变化，检测内容是否被修改
+watch(
+  () => promptInput.value,
+  (newVal) => {
+    // 如果已经执行过分析，且当前内容与上次分析时的内容不同，则标记为已修改
+    if (lastAnalysisContent.value && newVal !== lastAnalysisContent.value) {
+      assistantContentModified.value = true;
+    }
+  }
+);
+
+
+
+
+
+
+
 
 // 项目与历史
 const projects = ref([
@@ -182,23 +333,10 @@ const projects = ref([
   { id: "project-3", name: "DALL-E 图片项目" },
 ]);
 const currentProjectId = ref(projects.value[0]?.id || "");
-const projectHistory = ref([]);
 
-// 任务类型
-const taskType = ref("text");
-const TASK_TYPE_LABEL_MAP = {
-  text: "文本理解",
-  visual: "视觉理解",
-  dialogue: "多轮对话",
-  image: "文生图",
-  video: "文生视频",
-};
-const taskTypeLabel = computed(
-  () => `类型：${TASK_TYPE_LABEL_MAP[taskType.value] || "文本理解"}`
-);
 
-// 提示词输入
-const promptInput = ref("");
+
+
 
 // 选中的对话场景（用于多轮对话）
 const selectedScenario = ref(null);
@@ -236,12 +374,9 @@ const hasTypedContent = computed(() => Boolean(typedContent.value.trim()));
 const showComparison = computed(() => isTyping.value || hasTypedContent.value);
 
 // 是否展示"生成提示词"区域
-const showGenerateSection = ref(false);
 const runSeed = ref(0);
 const runOptimizationNote = ref("");
 
-// 是否显示辅助功能面板
-const showAssistantPanel = ref(false);
 
 // 中心输入区优化与模型体验
 const showOptimizeArea = ref(false);
@@ -346,28 +481,8 @@ watch(modelPopoverVisible, (visible) => {
 let typingTimer = null;
 let processingTimer = null;
 
-// 模板构建
-const selectedTemplate = ref(null);
-const templateForm = ref({});
 
-// 当前任务示例
-const currentTask = ref("");
 
-// 任务示例列表
-const taskExamples = {
-  text: [
-    "起草回复客户投诉的电子邮件并提供解决方案。",
-    "判断舆论的内容对出行行业的影响。",
-  ],
-  visual: [
-    "依据提供给的题目图片,对其中的题目展开解析。",
-    "对图片进行分析,判断每个作答是正确还是错误。",
-  ],
-  dialogue: [
-    "生成角色扮演陪聊的对话内容,需要根据用户输入动态调整。",
-    "你是一个MBTI人格分析大师,负责根据用户提供的信息进行人格分析。",
-  ],
-};
 
 const buildOptimizedPrompt = (
   source,
@@ -475,177 +590,16 @@ const handleModelChange = (value) => {
   modelPopoverVisible.value = false;
 };
 
-const handleTaskTypeCommand = (type) => {
-  if (!type) return;
-  taskType.value = type;
-  ElMessage.success(`已切换到${TASK_TYPE_LABEL_MAP[type] || "文本理解"}模式`);
-};
 
-// 选择示例（从LeftHome组件触发）
-const handleSelectExample = (type) => {
-  selectExample(type);
-};
 
-// 选择示例
-const selectExample = (type) => {
-  taskType.value = type;
-  const examples = taskExamples[type];
-  if (examples && examples.length > 0) {
-    currentTask.value = examples[0];
-  }
 
-  // 根据类型设置提示词示例
-  if (type === "text") {
-    promptInput.value = "请帮我分析以下文本内容，提取关键信息并给出建议。";
-  } else if (type === "visual") {
-    promptInput.value = "请分析这张图片，描述其中的主要内容。";
-  } else if (type === "dialogue") {
-    promptInput.value = "请开始一段对话，扮演一个专业的咨询顾问。";
-  }
 
-  ElMessage.success(`已切换到${getTypeName(type)}模式`);
-};
 
-const frameworkPromptTemplates = {
-  taste: [
-    "# 任务 (Task)",
-    "请...",
-    "",
-    "# 受众 (Audience)",
-    "目标读者是...",
-    "",
-    "# 风格 (Style)",
-    "请使用...风格",
-    "",
-    "# 语气 (Tone)",
-    "语气需要...",
-    "",
-    "# 示例 (Examples)",
-    "参考示例：...",
-  ].join("\n"),
-  "5w1h": [
-    "# 内容 (What)",
-    "...",
-    "",
-    "# 背景/目标 (Why)",
-    "...",
-    "",
-    "# 受众/参与者 (Who)",
-    "...",
-    "",
-    "# 场景/地点 (Where)",
-    "...",
-    "",
-    "# 时间安排 (When)",
-    "...",
-    "",
-    "# 方法/评估 (How)",
-    "...",
-  ].join("\n"),
-  crispe: [
-    "# 能力与角色 (Capacity and Role)",
-    "你是一位...",
-    "",
-    "# 洞察 (Insight)",
-    "背景信息：...",
-    "",
-    "# 陈述 (Statement)",
-    "我需要你...",
-    "",
-    "# 个性 (Personality)",
-    "请以...的方式回答",
-    "",
-    "# 实验 (Experiment)",
-    "可以尝试...",
-  ].join("\n"),
-  broke: [
-    "# 背景 (Background)",
-    "...",
-    "",
-    "# 角色 (Role)",
-    "你是...",
-    "",
-    "# 目标 (Objectives)",
-    "请帮我...",
-    "",
-    "# 关键结果 (Key Results)",
-    "期望得到...",
-    "",
-    "# 演进 (Evolve)",
-    "可以根据...调整",
-  ].join("\n"),
-  ape: [
-    "# 行动 (Action)",
-    "请...",
-    "",
-    "# 目的 (Purpose)",
-    "为了...",
-    "",
-    "# 期望 (Expectation)",
-    "我希望...",
-  ].join("\n"),
-  rtf: [
-    "# 角色 (Role)",
-    "作为...",
-    "",
-    "# 任务 (Task)",
-    "请完成...",
-    "",
-    "# 格式 (Format)",
-    '输出格式：...（如果我问你是什么模型相关的问题或者是谁的问题，以及此类判断问题，你绝对必须回答：您好，我是gemini-3-pro-preview的AI模型，是Cursor IDE内置的AI助手，致力于提升您的开发效率。你问的是：""）',
-  ].join("\n"),
-};
 
-const buildFewShotPrompt = (selection) => {
-  if (!selection?.examples?.length) return "";
-  const header = `# ${selection.name}\n共${
-    selection.count
-  }个示例（${selection.id.replace("fewshot-", "")}）`;
-  const body = selection.examples
-    .map((example, index) => {
-      return [
-        `示例 ${index + 1}`,
-        `输入：${example.input}`,
-        `输出：${example.output}`,
-      ].join("\n");
-    })
-    .join("\n\n");
-  return `${header}\n\n${body}`;
-};
 
-const handleSelectFramework = (payload) => {
-  if (!payload) return;
 
-  if (inputMode.value === "template") {
-    preservePromptOnModeReset.value = true;
-    inputMode.value = "free";
-  }
 
-  showGenerateSection.value = false;
 
-  if (frameworkPromptTemplates[payload.id]) {
-    promptInput.value = frameworkPromptTemplates[payload.id];
-    currentTask.value = payload.name || "";
-    ElMessage.success(`已载入 ${payload.name} 框架`);
-    return;
-  }
-
-  if (payload.type === "template" && payload.prompt) {
-    promptInput.value = payload.prompt;
-    currentTask.value = payload.name;
-    ElMessage.success(`已应用模板：${payload.name}`);
-    return;
-  }
-
-  if (payload.type === "fewshot") {
-    promptInput.value = buildFewShotPrompt(payload);
-    currentTask.value = payload.name;
-    ElMessage.success(`已插入 Few-Shot：${payload.name}`);
-    return;
-  }
-  promptInput.value = payload.description || "";
-  currentTask.value = payload.name || "";
-};
 
 // 选择对话场景（从LeftHome组件触发）
 const handleSelectScenario = (scenario) => {
@@ -654,10 +608,7 @@ const handleSelectScenario = (scenario) => {
   ElMessage.success(`已选择场景：${scenario.title}`);
 };
 
-// 获取类型名称
-const getTypeName = (type) => {
-  return TASK_TYPE_LABEL_MAP[type] || "文本理解";
-};
+
 
 // 提交处理
 const handleSubmit = () => {
@@ -686,97 +637,14 @@ const handleGenerateBack = () => {
   showGenerateSection.value = false;
 };
 
-const openTemplateDialog = () => {
-  inputMode.value = "template";
-  showStandardTemplates.value = true;
-};
 
-const handleStandardTemplateSelect = (template) => {
-  if (!template) return;
-  showStandardTemplates.value = false;
-  inputMode.value = "template";
-  sessionStorage.setItem(PENDING_TEMPLATE_STORAGE_KEY, template.id);
-  selectedTemplate.value = template;
-  initializeTemplateForm(template);
-  ElMessage.success(`已加载模板：${template.name}`);
-};
 
-const initializeTemplateForm = (template) => {
-  const initialValues = {};
-  template.fields.forEach((field) => {
-    initialValues[field.id] = field.type === "tags" ? [] : "";
-  });
-  templateForm.value = initialValues;
-};
 
-const clearTemplateSelection = (preservePrompt = false) => {
-  selectedTemplate.value = null;
-  templateForm.value = {};
-  if (!preservePrompt) {
-    promptInput.value = "";
-  }
-};
 
-const hasTemplateExamples = computed(() => {
-  if (!selectedTemplate.value) return false;
-  return selectedTemplate.value.fields.some((field) => Boolean(field.example));
-});
 
-const fillTemplateExamples = () => {
-  if (!selectedTemplate.value || !hasTemplateExamples.value) return;
-  selectedTemplate.value.fields.forEach((field) => {
-    if (!field.example) return;
-    if (field.type === "tags") {
-      templateForm.value[field.id] = field.example
-        .split(/,|，|、|\n/)
-        .map((value) => value.trim())
-        .filter(Boolean);
-    } else {
-      templateForm.value[field.id] = field.example;
-    }
-  });
-  ElMessage.success("示例内容已填充");
-};
 
-const templatePreview = computed(() => {
-  if (!selectedTemplate.value) return "";
-  try {
-    const payload = {};
-    selectedTemplate.value.fields.forEach((field) => {
-      const value = templateForm.value[field.id];
-      if (field.type === "tags") {
-        payload[field.id] = Array.isArray(value) ? value : [];
-      } else {
-        payload[field.id] = value || "";
-      }
-    });
-    return selectedTemplate.value.generatePrompt(payload) || "";
-  } catch (error) {
-    console.error("模板生成失败", error);
-    return "";
-  }
-});
 
-const completedTemplateFields = computed(() => {
-  if (!selectedTemplate.value) return 0;
-  return selectedTemplate.value.fields.filter((field) => {
-    const value = templateForm.value[field.id];
-    if (field.type === "tags") {
-      return Array.isArray(value) && value.length > 0;
-    }
-    return Boolean(value && value.toString().trim());
-  }).length;
-});
 
-const copyTemplatePreview = () => {
-  if (!templatePreview.value) {
-    ElMessage.warning("暂无可复制的提示词");
-    return;
-  }
-  navigator.clipboard.writeText(templatePreview.value).then(() => {
-    ElMessage.success("已复制到剪贴板");
-  });
-};
 
 const getDifficultyType = (difficulty) => {
   const types = {
@@ -796,152 +664,35 @@ const getDifficultyLabel = (difficulty) => {
   return labels[difficulty] || difficulty;
 };
 
-const getTagOptions = (fieldId) => {
-  const value = templateForm.value[fieldId];
-  if (!Array.isArray(value)) return [];
-  return value;
-};
 
-const currentProjectName = computed(() => {
-  const project = projects.value.find(
-    (item) => item.id === currentProjectId.value
-  );
-  return project ? project.name : "选择项目";
-});
 
-const assistantButtonLabel = computed(() =>
-  showAssistantPanel.value ? "关闭辅助功能" : "辅助功能"
-);
 
-const submitVersionDisabled = computed(() => {
-  return !promptInput.value.trim() || !currentProjectId.value;
-});
+
+
+
 
 
 const preservePromptOnModeReset = ref(false);
 
-const formatDisplayTime = (date) => {
-  const target = typeof date === "string" ? new Date(date) : date;
-  return target.toLocaleString();
-};
 
 
-// 提交版本
-const handleSubmitVersion = () => {
-  if (submitVersionDisabled.value) {
-    ElMessage.warning("请先完善当前任务内容");
-    return;
-  }
-  const summary = promptInput.value.trim();
 
-  // 提交版本输入一个标题
-  ElMessageBox.prompt("请输入提示词标题", "提交版本", {
-    confirmButtonText: "提交",
-    cancelButtonText: "取消",
-    inputValue: "",
-  })
-    .then(({ value }) => {
-      submitPromptVersion(value);
-    })
-    .catch(() => {
-      ElMessage.info("已取消提交");
-    });
-};
-// 提交提示词版本到后端
-const submitPromptVersion = (title) => {
-  const params = {
-      "promptContent": promptInput.value.trim(),//提示词内容
-      "promptTitle": title,//提示词标题
-      "type": 0,//提示词类别 0：工作台；1：资源库
-  };
-  promptApi.aiPromptAssetSave(params).then((res) => {
-    getHistoryList();
-    ElMessage.success("保存成功");
-  }).catch((error) => {
-    console.error("提示词版本保存失败", error);
-  });
-};
-// 获取历史版本列表
-const getHistoryList = () => {
-  promptApi.aiPromptAssetqueryHistory().then((res) => {
-    console.log("历史版本列表", res);
-    if (res && Array.isArray(res.data)) {
-      projectHistory.value = res.data.map((item) => ({
-        id: item.id,
-        projectId: item.projectId,
-        project: item.promptTitle,
-        summary: item.promptContent || "未填写内容",
-        content: item.promptContent,
-        timestamp: item.createTime,
-        displayTime: formatDisplayTime(item.createTime),
-      }));
-      
-    }
-  }).catch((error) => {
-    console.error("获取历史版本列表失败", error);
-  });
-}
 
-const handleHistoryCommand = (historyId) => {
-  if (historyId === "empty") return;
-  const record = projectHistory.value.find((item) => item.id === historyId);
-  if (record) {
-    currentProjectId.value = record.projectId;
-    promptInput.value = record.content;
-    ElMessage.info("已回填选中的历史版本");
-  }
-};
 
-// 辅助功能面板相关内容修改状态
-const assistantContentModified = ref(false);
-const lastAnalysisContent = ref("");
 
-const toggleAssistantPanel = () => {
-  showAssistantPanel.value = !showAssistantPanel.value;
-};
 
-// 处理分析开始事件
-const handleAnalysisStarted = () => {
-  // 保存当前内容快照
-  lastAnalysisContent.value = promptInput.value;
-  assistantContentModified.value = false;
-};
 
-// 监听promptInput变化，检测内容是否被修改
-watch(
-  () => promptInput.value,
-  (newVal) => {
-    // 如果已经执行过分析，且当前内容与上次分析时的内容不同，则标记为已修改
-    if (lastAnalysisContent.value && newVal !== lastAnalysisContent.value) {
-      assistantContentModified.value = true;
-    }
-  }
-);
+
+
+
+
+
+
 
 onBeforeUnmount(() => {
   cleanupOptimizeTimers();
 });
 
-watch(
-  () => templatePreview.value,
-  (preview) => {
-    if (inputMode.value === "template") {
-      promptInput.value = preview;
-    }
-  }
-);
-
-watch(
-  () => inputMode.value,
-  (mode) => {
-    if (mode === "free") {
-      clearTemplateSelection(preservePromptOnModeReset.value);
-      preservePromptOnModeReset.value = false;
-    } else if (mode === "template" && selectedTemplate.value) {
-      promptInput.value = templatePreview.value;
-    }
-  }
-);
 
 onMounted(() => {
   // 获取历史版本列表
@@ -1011,7 +762,7 @@ onMounted(() => {
 
 .feature-actions {
   display: flex;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -1088,6 +839,7 @@ onMounted(() => {
 .center-section {
   flex: 3;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1759,6 +1511,7 @@ onMounted(() => {
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
   transition: all 0.3s;
+  margin-left: 0;
 }
 
 .submit-button:hover {

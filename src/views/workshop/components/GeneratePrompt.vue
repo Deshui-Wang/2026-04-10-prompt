@@ -2,39 +2,6 @@
   <div class="generate-prompt-container">
     <div class="response-header">
       <h3 class="task-title">模型回答</h3>
-      <el-dropdown trigger="click" @command="handleModelChange">
-        <div class="model-selector">
-          <div class="model-avatar">{{ selectedModel.badge }}</div>
-          <div class="model-info">
-            <p class="model-name">{{ selectedModel.label }}</p>
-            <p class="model-subtitle">{{ selectedModel.description }}</p>
-          </div>
-          <el-icon class="model-caret">
-            <CaretBottom />
-          </el-icon>
-        </div>
-        <template #dropdown>
-          <el-dropdown-menu class="model-dropdown">
-            <el-dropdown-item
-              v-for="model in modelOptions"
-              :key="model.value"
-              :command="model.value"
-              :class="{ 'is-active': model.value === selectedModelValue }"
-            >
-              <div class="model-option">
-                <div class="model-option-avatar">{{ model.badge }}</div>
-                <div>
-                  <p class="model-option-name">{{ model.label }}</p>
-                  <p class="model-option-desc">{{ model.description }}</p>
-                </div>
-              </div>
-              <el-icon v-if="model.value === selectedModelValue">
-                <Check />
-              </el-icon>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
     </div>
     <el-row :gutter="24" class="response-layout">
       <!-- 左侧：你的任务 -->
@@ -109,38 +76,7 @@
       </el-col>
     </el-row>
 
-    <div class="optimize-entry" v-if="!showOptimizeArea">
 
-    </div>
-
-    <!-- 优化区域（点击“优化你的 Prompt？”后出现） -->
-    <transition name="fade">
-      <div v-if="showOptimizeArea" class="optimize-area">
-        <el-input
-          v-model="optimizeInput"
-          type="textarea"
-          :rows="3"
-          placeholder="你希望如何优化你的 Prompt？例如：让结构更清晰、给出更多示例、补充约束条件等。"
-        />
-        <div class="optimize-actions">
-          <el-button
-            type="primary"
-            size="small"
-            :disabled="!canOptimize || isBusy"
-            :loading="currentAction === 'optimize' && isBusy"
-            @click="handleOptimizePrompt"
-          >
-            优化
-          </el-button>
-          <el-button
-            size="small"
-            @click="handleCancelOptimize"
-          >
-            取消
-          </el-button>
-        </div>
-      </div>
-    </transition>
   </div>
 </template>
 

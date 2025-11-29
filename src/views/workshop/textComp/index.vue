@@ -1,262 +1,232 @@
 <template>
   <el-card class="main-task-card" shadow="hover">
     <div class="task-input-area">
-      <!-- 左侧任务描述 -->
-      <div class="task-description">
-        <div class="task-title-row">
+      <!-- prompt -->
+      <div class="prompt_wrap">
+        <div class="_left">
           <h3 class="task-title">输入 Prompt</h3>
-          <div class="mode-buttons">
-            <el-dropdown trigger="click" @command="handleModelChange">
-              <div class="model-selector">
-                <div class="model-avatar">{{ selectedModel.badge }}</div>
-                <div class="model-info">
-                  <p class="model-name">{{ selectedModel.label }}</p>
-                  <p class="model-subtitle">{{ selectedModel.description }}</p>
-                </div>
-                <el-icon class="model-caret">
-                  <CaretBottom />
-                </el-icon>
-              </div>
-              <template #dropdown>
-                <el-dropdown-menu class="model-dropdown">
-                  <el-dropdown-item
-                    v-for="model in filteredModelOptions"
-                    :key="model.value"
-                    :command="model.value"
-                    :class="{ 'is-active': model.value === selectedModelValue }"
-                  >
-                    <div class="model-option">
-                      <div class="model-option-avatar">{{ model.badge }}</div>
-                      <div>
-                        <p class="model-option-name">{{ model.label }}</p>
-                        <p class="model-option-desc">{{ model.description }}</p>
-                      </div>
-                    </div>
-                    <el-icon v-if="model.value === selectedModelValue">
-                      <Check />
-                    </el-icon>
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
+          <el-input v-model="promptModel" type="textarea" :rows="10" placeholder="在此输入你的提示词..." class="prompt-textarea" :disabled="isBusy" />
+        </div>
+        <div class="_right" v-if="optimizeVisible">
+          <h3 class="task-title">AI 优化建议</h3>
+          <markdown-editor-wrap :content="optimizePrompts" :loading="optimizeLoading" />
         </div>
       </div>
-
-      <!-- 右侧输入框 -->
-      <div class="prompt-input-area">
-        <template v-if="inputMode === 'template'">
-          <div v-if="selectedTemplate" class="template-builder">
-            <el-form class="template-form" label-position="top" :model="templateForm">
-              <el-form-item
-                v-for="field in selectedTemplate.fields"
-                :key="field.id"
-                :label="field.label"
-                :required="field.required"
-              >
-                <el-input
-                  v-if="field.type === 'text'"
-                  v-model="templateForm[field.id]"
-                  :placeholder="field.placeholder"
-                  clearable
-                />
-                <el-input
-                  v-else-if="field.type === 'textarea'"
-                  v-model="templateForm[field.id]"
-                  :placeholder="field.placeholder"
-                  type="textarea"
-                  :rows="4"
-                  show-word-limit
-                />
-                <el-select
-                  v-else-if="field.type === 'select'"
-                  v-model="templateForm[field.id]"
-                  :placeholder="field.placeholder || '请选择'"
-                  filterable
-                  clearable
-                >
-                  <el-option
-                    v-for="option in field.options"
-                    :key="option"
-                    :label="option"
-                    :value="option"
-                  />
-                </el-select>
-                <el-select
-                  v-else-if="field.type === 'tags'"
-                  v-model="templateForm[field.id]"
-                  multiple
-                  filterable
-                  allow-create
-                  default-first-option
-                  :placeholder="field.placeholder || '按回车添加'"
-                >
-                  <el-option
-                    v-for="option in getTagOptions(field.id)"
-                    :key="option"
-                    :label="option"
-                    :value="option"
-                  />
-                </el-select>
-                <el-input
-                  v-else
-                  v-model="templateForm[field.id]"
-                  :placeholder="field.placeholder"
-                />
-                <p class="field-description">
-                  {{ field.description }}
-                  <span v-if="field.example" class="field-example">示例：{{ field.example }}</span>
-                </p>
-              </el-form-item>
-            </el-form>
-
-            <div class="template-preview-card">
-              <div class="preview-card-header">
-                <h4>结构化提示词预览</h4>
-                  <div class="preview-card-actions">
-                  <el-button size="small" @click="copyTemplatePreview" :disabled="!templatePreview">复制</el-button>
-                </div>
-              </div>
-              <el-input :model-value="templatePreview" type="textarea" :rows="12" placeholder="填写左侧字段后，将自动生成结构化提示词" readonly class="prompt-textarea preview-textarea" />
-                    <div class="preview-card-footer">
-                      <el-button type="primary" :icon="Promotion" size="large" :disabled="!templatePreview" @click="submit">生成</el-button>
-                    </div>
-            </div>
-          </div>
-          <div v-else class="template-builder-empty">
-            <p>尚未选择标准模板，请先选择后再填写。</p>
-            <el-button type="primary" @click="openTemplateDialog">打开模板库</el-button>
-          </div>
-        </template>
-        <template v-else>
-          <div class="textarea-wrapper">
-            <template v-if="showComparison">
-              <div class="comparison-view" :class="{ 'is-typing': isTyping }">
-                <div class="comparison-header">
-                  <p class="comparison-label">AI 优化建议</p>
-                  <span v-if="isTyping" class="typing-status">生成中…</span>
-                </div>
-                <div class="comparison-grid">
-                  <div class="comparison-column">
-                    <p class="comparison-column-title">你的输入</p>
-                    <div class="comparison-column-body">
-                      <pre v-html="formattedOriginalContent"></pre>
-                    </div>
-                  </div>
-                  <div class="comparison-column optimized-column">
-                    <p class="comparison-column-title">AI 优化内容</p>
-                    <div class="comparison-column-body typed-output">
-                      <pre v-html="formattedTypedContent"></pre>
-                      <span v-if="isTyping" class="typing-caret"></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </template>
-            <template v-else>
-              <el-input v-model="promptModel" type="textarea" :rows="12" placeholder="在此输入你的提示词..." class="prompt-textarea" :disabled="isBusy" />
-            </template>
-            <div v-if="isProcessing" class="prompt-overlay processing-state">
-              <el-icon class="processing-icon" :size="20">
-                <Loading />
-              </el-icon>
-              <div class="processing-text">
-                {{ processingMessage }}
-                <span class="processing-dots">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </span>
-              </div>
-            </div>
-          </div>
-          <div class="prompt-actions-row">
-              <div class="prompt-actions-right">
-              <el-button v-if="!showOptimizeArea" text :icon="Promotion" class="optimize-trigger" @click="showOptimizeArea = true">✨ 优化你的 Prompt</el-button>
-              <el-tag v-else class="optimize-label" effect="light">✨ 优化你的 Prompt</el-tag>
-
-              <el-button type="primary" :icon="Promotion" @click="submit" class="submit-button" size="large" :disabled="isBusy">运行</el-button>
-            </div>
-          </div>
-          <transition name="fade">
-            <div v-if="showOptimizeArea" class="optimize-area">
-              <div class="optimize-card">
-                <div class="optimize-card-header">
-                  <div>
-                    <p class="optimize-title">告诉 AI 想怎么优化</p>
-                    <p class="optimize-desc">补充你的目标、风格或限制条件，我们将保留原始输入并给出改写建议。</p>
-                  </div>
-                  <el-button text size="small" @click="cancelOptimize">收起</el-button>
-                </div>
-                <el-input v-model="optimizeInputModel" type="textarea" :rows="3" class="optimize-textarea" placeholder="例如：进一步结构化；强调输出格式；参考某种写作风格等" />
-                <div class="optimize-actions">
-                  <el-button 
-                    color="#6366f1" 
-                    size="default" 
-                    :icon="MagicStick"
-                    :disabled="!canOptimize || isBusy" 
-                    :loading="isBusy && currentAction === 'optimize'" 
-                    @click="startOptimize"
-                    class="start-optimize-btn"
-                  >
-                    开始优化
-                  </el-button>
-                </div>
-              </div>
-            </div>
-          </transition>
-          <transition name="fade">
-            <div v-if="showGenerateSection" class="inline-run-result">
-              <GeneratePrompt :task-text="promptModel" :optimization-note="runOptimizationNote" :run-seed="runSeed" @back="generateBack" />
-            </div>
-          </transition>
-        </template>
+      <!-- running -->
+      <div class="running_btn">
+        <el-button text class="optimize-trigger" @click="handleOptimize" :disabled="!promptModel || !optimizeFinished">✨ 优化你的 Prompt</el-button>
+        <el-button type="primary" @click="handleSend" class="submit-button" size="large" :disabled="!promptModel || !optimizeFinished">运行</el-button>
+      </div>
+      <!-- chat -->
+      <div class="chat_wrap" v-if="AnswersVisible">
+        <div class="_left">
+          <h3 class="task-title">模型回答--我输入的提示词</h3>
+          <markdown-editor-wrap :content="modelAnswersPrompt" :loading="AnswersPromptLoading" />
+        </div>
+        <div class="_right" v-if="optimizePrompts && modelAnswersAIPrompt">
+          <h3 class="task-title">模型回答--AI优化后的提示词</h3>
+          <markdown-editor-wrap :content="modelAnswersAIPrompt" :loading="AnswersAIPromptLoading" />
+        </div>
       </div>
     </div>
   </el-card>
 </template>
 
 <script setup>
-import { Promotion, Loading, CaretBottom, Check, MagicStick } from '@element-plus/icons-vue';
-import GeneratePrompt from '../components/GeneratePrompt.vue';
+import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
+import { ElMessageBox } from 'element-plus';
+
+import markdownEditorWrap from '@/components/markdown/markdownEditorWarp.vue';
+import { fetchSSE } from '@/utils/workflow';
+import { useAuthStore } from '@/stores/auth';
+const authStore = useAuthStore();
 
 const props = defineProps({
-  // keep only template-related props and minimal external control
-  inputMode: { type: String, default: 'free' },
-  selectedTemplate: { type: Object, default: null },
-  templateForm: { type: Object, default: () => ({}) },
-  templatePreview: { type: String, default: '' },
-  getTagOptions: { type: Function, default: () => (() => []) },
-  // external prompt is still two-way bound
-  promptInput: { type: String, default: '' }
+  promptInput: { type: String, default: '' },
+  curModel: { type: String,  default: '' },
 });
 
 const emit = defineEmits([
   'update:promptInput',
-  'open-template-dialog',
-  'copy-template-preview',
-  'submit',
   'generate-back'
 ]);
 
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+// 1-prompt-工作台-开始优化 1promptgongzuotaikaishiyouhua
+// 2-prompt-工作台-智能分析 2promptgongzuotaizhinengfenxi
+// 3-prompt-提示词训练-提交评分 3prompttishicixunliantijiaopingfen
 
-// internal state: models, selection, optimize & typing
+
+const optimizePrompts = ref(''); // 优化后的提示词
+const optimizeVisible = ref(false); // 是否显示优化建议区域
+const optimizeLoading = ref(false); // 优化加载状态
+const optimizeFinished = ref(true); // 优化是否完成
+
+const AnswersVisible = ref(false); // 是否显示模型回答区域
+const modelAnswersPrompt = ref(''); // 模型回答-我输入的提示词
+const AnswersPromptLoading = ref(false); // 模型回答-我输入的提示词加载状态
+const modelAnswersAIPrompt = ref(''); // 模型回答-AI优化后的提示
+const AnswersAIPromptLoading = ref(false); // 模型回答-AI优化后的提示加载状态
+
+const btnLoading = ref(false)
+
+// 触发优化提示词
+const handleOptimize = () => {
+  ElMessageBox.prompt("补充你的目标、风格或限制条件，我们将保留原始输入并给出改写建议。", "告诉AI想怎么优化", {
+    confirmButtonText: "提交",
+    cancelButtonText: "取消",
+    inputValue: "",
+    inputPlaceholder: "例如：进一步结构化；强调输出格式；参考某种写作风格等",
+    inputType: "textarea",
+    inputRows: 10,
+  })
+    .then(({ value }) => {
+      console.log("用户输入的优化方向：", value);
+      optimizeFn(value);
+    })
+    .catch(() => {
+      
+    });
+};
+// 优化提示词调用
+const optimizeFn = async (str) => {
+  const params = {
+    inputs: {
+      optimize: str,
+      prompt: props.promptInput,
+    },
+    response_mode: 'streaming',
+    user: authStore.userInfo?.userId || '',
+    extend: {
+      agentCode: '1promptgongzuotaikaishiyouhua',
+    },
+    isUsage: true,
+  };
+
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sse/botSSEWorkflows`;
+  optimizePrompts.value = '';
+  optimizeVisible.value = true;
+  optimizeLoading.value = true;
+  btnLoading.value = true;
+  optimizeFinished.value = false;
+
+  try {
+    await fetchSSE(
+      url,
+      {
+        ...params,
+        onStart: () => {
+          console.log('started');
+        },
+        onChunk: (chunk, parsed) => {
+          if (!chunk) return;
+          const wasEmpty = !optimizePrompts.value.trim();
+          optimizePrompts.value += chunk;
+          if (wasEmpty) {
+            // 收到首个片段，关闭 loading 指示，但保持流式追加
+            optimizeLoading.value = false;
+            btnLoading.value = false;
+          }
+          // 每次追加后滚动到容器底部，确保最新内容可见
+          scrollComparisonToBottom();
+        },
+        onFinish: () => {
+          console.log('finished');
+          optimizeLoading.value = false;
+          btnLoading.value = false;
+          optimizeFinished.value = true;
+        },
+        onError: (e) => {
+          console.error(e);
+          optimizeLoading.value = false;
+          btnLoading.value = false;
+          optimizeFinished.value = true;
+        },
+      },
+      btnLoading
+    );
+  } catch (e) {
+    console.error(e);
+    optimizeLoading.value = false;
+    btnLoading.value = false;
+    optimizeFinished.value = true;
+  }
+};
+// 运行
+const handleSend = () => {
+  AnswersVisible.value = true;
+  if (optimizePrompts.value) {
+    promptFn(props.promptInput, modelAnswersAIPrompt, AnswersAIPromptLoading);
+  }
+  promptFn(props.promptInput, modelAnswersPrompt, AnswersPromptLoading);
+};
+// 模型对话调用
+const promptFn = async (str, promptRef, loadingRef) => {
+  const params = {
+    "extend": {
+      "agentCode": "promp-zpzl-sx-chat"
+    },
+    "conversation_id": "",
+    "inputs": {
+      // "internet": "false",
+      "model": props.curModel,
+      // "file": "",
+      // "note": "",
+      // "kb_id": "",
+      // "kb_key": "",
+      // "extend": "[]"
+    },
+    "query": str,
+    "user": `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
+    // "files": [],
+    "response_mode": "streaming",
+  };
+
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sse/botSSEChatMessages`;
+  // reset target refs
+  if (promptRef && typeof promptRef === 'object' && 'value' in promptRef) promptRef.value = '';
+  if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = true;
+
+  try {
+    await fetchSSE(
+      url,
+      {
+        ...params,
+        onStart: () => {
+          console.log('started');
+        },
+        onChunk: (chunk, parsed) => {
+          if (!chunk) return;
+          const wasEmpty = !(promptRef && promptRef.value && promptRef.value.trim());
+          if (promptRef && typeof promptRef === 'object' && 'value' in promptRef) {
+            promptRef.value += chunk;
+          }
+          if (wasEmpty && loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) {
+            loadingRef.value = false;
+          }
+          // 每次追加后滚动到容器底部，确保最新内容可见
+          scrollComparisonToBottom();
+        },
+        onFinish: () => {
+          console.log('finished');
+          if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
+        },
+        onError: (e) => {
+          console.error(e);
+          if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
+        },
+      },
+      btnLoading
+    );
+  } catch (e) {
+    console.error(e);
+    if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
+  }
+}
+
+
+
 const modelSearchKeyword = ref('');
 const modelPopoverVisible = ref(false);
-const generationModelOptions = ref([
-  { value: 'deepseek-v3-0324', label: 'Deepseek-v3-0324', description: '旗舰级逻辑与代码模型，偏好精炼输出', badge: 'DS', promptHint: '强化代码与逻辑推理，生成内容偏精简。' },
-  { value: 'doubao-1.5-thinking-vision-pro-32k-250428', label: 'Doubao 1.5 Thinking Vision Pro · 32K', description: '多模态深度推理，兼顾图像理解与上下文分析', badge: 'DB', promptHint: '适合多模态推理，强调观察图像细节与说明。' },
-  { value: 'doubao-seed-1.6-thinking-250715', label: 'Doubao Seed 1.6 Thinking', description: '轻量快响应，适合原型探索与快速验证', badge: 'DB', promptHint: '轻量快速迭代模型，适合初稿构思与探索。' }
-]);
-
-const selectedModelValue = ref(generationModelOptions.value[0].value);
-const selectedModel = computed(() => generationModelOptions.value.find(m => m.value === selectedModelValue.value) || generationModelOptions.value[0]);
-const filteredModelOptions = computed(() => {
-  const keyword = modelSearchKeyword.value.trim().toLowerCase();
-  if (!keyword) return generationModelOptions.value;
-  return generationModelOptions.value.filter(m => (m.label + m.description).toLowerCase().includes(keyword));
-});
 
 // optimize / processing / typing internal
 const showOptimizeArea = ref(false);
@@ -280,13 +250,8 @@ const processingMessage = computed(() => '正在为你生成智能提示词');
 const escapeHtml = (str = '') =>
   str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-const formatWithPlaceholders = (str = '') => {
-  if (!str) return '';
-  return escapeHtml(str).replace(/(\{\{[\s\S]*?\}\})/g, '<span class="placeholder-highlight">$1</span>');
-};
 
-const formattedTypedContent = computed(() => formatWithPlaceholders(typedContent.value));
-const formattedOriginalContent = computed(() => formatWithPlaceholders(props.promptInput || ''));
+
 
 const cleanupOptimizeTimers = () => {
   if (typingTimer.value) {
@@ -304,6 +269,21 @@ const resetOptimizeState = () => {
   isProcessing.value = false;
   isTyping.value = false;
   typedContent.value = '';
+};
+
+// 在 Markdown 渲染完成后滚动对比区到底部（使用两次 nextTick 更稳健）
+const scrollComparisonToBottom = async () => {
+  try {
+    await nextTick();
+    await nextTick();
+    // try to scroll all comparison bodies in case multiple exist
+    const els = document.querySelectorAll('.markdownEditor_wrap');
+    els.forEach((el) => {
+      try { el.scrollTop = el.scrollHeight; } catch (e) {}
+    });
+  } catch (e) {
+    // noop
+  }
 };
 
 const runTypewriter = (content) => {
@@ -345,17 +325,9 @@ const buildOptimizedPrompt = (source, optimizationNote = '') => {
   return sections.filter(Boolean).join('\n\n');
 };
 
-// local actions
-const openTemplateDialog = () => {
-  emit('open-template-dialog');
-};
 
-const copyTemplatePreview = () => {
-  emit('copy-template-preview');
-};
 
 const handleModelChange = (val) => {
-  selectedModelValue.value = val;
   modelPopoverVisible.value = false;
 };
 
@@ -375,9 +347,6 @@ const cancelOptimize = () => {
   resetOptimizeState();
 };
 
-const submit = () => {
-  emit('submit');
-};
 
 const generateBack = () => {
   emit('generate-back');
@@ -394,15 +363,18 @@ const optimizeInputModel = computed({
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 /* 主要任务卡片 */
 .main-task-card {
   border-radius: 16px;
   overflow: hidden;
+  height: 100%;
 }
 
 .main-task-card :deep(.el-card__body) {
   padding: 24px;
+  height: 100%;
+  overflow: auto;
 }
 
 .task-input-area {
@@ -410,6 +382,45 @@ const optimizeInputModel = computed({
   flex-direction: column;
   gap: 22px;
   min-height: 400px;
+
+  .prompt_wrap{
+    display: flex;
+    height: 432px;
+    gap: 20px;
+    ._left, ._right{
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ._left{
+      :deep(.el-textarea__inner){
+        resize: none;
+      }
+    }
+ 
+  }
+
+  .running_btn{
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .chat_wrap{
+    display: flex;
+    height: 432px;
+    gap: 20px;
+    ._left, ._right{
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+  }
 }
 
 /* 左侧任务描述 */
@@ -539,12 +550,6 @@ const optimizeInputModel = computed({
   padding: 40px;
   text-align: center;
   color: #909399;
-}
-
-.task-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .task-title {
@@ -828,34 +833,8 @@ const optimizeInputModel = computed({
   font-weight: 600;
 }
 
-.comparison-column-body {
-  flex: 1;
-  overflow-y: auto;
-  max-height: 260px;
-}
 
-.comparison-column-body pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
-  font-size: 13px;
-  color: #303133;
-}
 
-.typed-output {
-  font-size: 14px;
-  color: #303133;
-  max-height: 260px;
-  overflow: hidden;
-}
-
-.typed-output pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
-}
 
 .typing-caret {
   display: inline-block;
