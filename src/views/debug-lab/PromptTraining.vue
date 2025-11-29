@@ -14,10 +14,6 @@
             <p>平均分</p>
             <strong>{{ metrics.avgScore }}</strong>
           </div>
-          <div class="metric-card">
-            <p>高分次数</p>
-            <strong>{{ metrics.highScore }}</strong>
-          </div>
         </div>
         <el-button type="primary" class="record-link" @click="viewTrainingRecords"
           >训练记录</el-button
@@ -322,9 +318,21 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
 import { DocumentAdd, CaretBottom, Check } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { qstApi } from '@/api';
+
+const curQstData = ref(null);
+// 获取随机题目
+const getQst = async () => {
+  const res = await qstApi.getRandomQuestion();
+  curQstData.value = res.data;
+};
+onMounted(() => {
+  getQst();
+});
+
 
 const userPrompt = ref('');
 const selectedTags = ref([]);
@@ -652,6 +660,7 @@ watch(currentChallengeIndex, () => {
   flex-direction: column;
   gap: 24px;
   min-height: 100%;
+  padding: 24px;
 }
 
 .page-header {

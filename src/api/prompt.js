@@ -46,6 +46,20 @@ export const aiPromptAssetqueryHistory = (params) => {
   );
 }
 
+// 资产库 -- 列表
+export const aiPromptAssetList = (params) => {
+  return request(
+    "/api-ai/aiPromptAsset/list",
+    params,
+    {
+      method: "post",
+    }
+  );
+}
+
+
+
+
 
 
 

@@ -4,7 +4,10 @@
       <!-- prompt -->
       <div class="prompt_wrap">
         <div class="_left">
-          <h3 class="task-title">输入 Prompt</h3>
+          <h3 class="task-title">
+            输入 Prompt
+            <span @click="handleReset">重置</span>
+          </h3>
           <el-input v-model="promptModel" type="textarea" :rows="10" placeholder="在此输入你的提示词..." class="prompt-textarea" :disabled="isBusy" />
         </div>
         <div class="_right" v-if="optimizeVisible">
@@ -23,7 +26,7 @@
           <h3 class="task-title">模型回答--我输入的提示词</h3>
           <markdown-editor-wrap :content="modelAnswersPrompt" :loading="AnswersPromptLoading" />
         </div>
-        <div class="_right" v-if="optimizePrompts && modelAnswersAIPrompt">
+        <div class="_right" v-if="optimizePrompts && (modelAnswersAIPrompt || AnswersAIPromptLoading)">
           <h3 class="task-title">模型回答--AI优化后的提示词</h3>
           <markdown-editor-wrap :content="modelAnswersAIPrompt" :loading="AnswersAIPromptLoading" />
         </div>
@@ -154,6 +157,7 @@ const optimizeFn = async (str) => {
 // 运行
 const handleSend = () => {
   AnswersVisible.value = true;
+  // 如果有优化提示词
   if (optimizePrompts.value) {
     promptFn(props.promptInput, modelAnswersAIPrompt, AnswersAIPromptLoading);
   }
@@ -222,6 +226,20 @@ const promptFn = async (str, promptRef, loadingRef) => {
     if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
   }
 }
+// 重置
+const handleReset = () => {
+  emit('update:promptInput', '');
+  optimizePrompts.value = '';
+  optimizeVisible.value = false;
+  optimizeLoading.value = false;
+  optimizeFinished.value = true;
+  AnswersVisible.value = false;
+  modelAnswersPrompt.value = '';
+  AnswersPromptLoading.value = false;
+  modelAnswersAIPrompt.value = '';
+  AnswersAIPromptLoading.value = false;
+
+};
 
 
 
@@ -557,6 +575,17 @@ const optimizeInputModel = computed({
   font-weight: 600;
   color: #303133;
   margin: 0;
+
+  span{
+    font-size: 14px;
+    margin-left: 16px;
+    cursor: pointer;
+    border: 1px solid #999;
+    font-weight: 400;
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #666;
+  }
 }
 
 .mode-buttons {

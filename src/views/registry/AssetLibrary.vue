@@ -35,40 +35,13 @@
           <el-icon><Search /></el-icon>
         </template>
       </el-input>
-      <div class="filters">
-        <el-select v-model="categoryFilter" placeholder="分类" class="filter-item">
-          <el-option
-            v-for="option in categoryOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
-        <el-select v-model="statusFilter" placeholder="状态" class="filter-item">
-          <el-option
-            v-for="option in statusOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
-        <el-select v-model="sortOption" placeholder="排序" class="filter-item">
-          <el-option
-            v-for="option in sortOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
-      </div>
     </div>
 
     <section v-if="viewMode === 'grid'" class="asset-grid">
       <article
-        v-for="asset in filteredAssets"
+        v-for="asset in assetsList"
         :key="asset.id"
         class="asset-card"
-        @click="openAsset(asset)"
       >
         <div class="asset-card-header">
           <div class="status-tags">
@@ -99,9 +72,9 @@
         </div>
 
         <div class="asset-meta">
-          <span><el-icon><View /></el-icon> {{ asset.metrics.views }}</span>
-          <span><el-icon><Download /></el-icon> {{ asset.metrics.uses }}</span>
-          <span><el-icon><StarFilled /></el-icon> {{ asset.metrics.rating }}</span>
+          <span><el-icon><View /></el-icon> {{ asset.views }}</span>
+          <span><el-icon><Download /></el-icon> {{ asset.uses }}</span>
+          <span><el-icon><StarFilled /></el-icon> {{ asset.rating }}</span>
         </div>
 
       </article>
@@ -115,7 +88,7 @@
         <span>创建者</span>
         <span>更新时间</span>
       </div>
-      <div v-for="asset in filteredAssets" :key="asset.id" class="table-row">
+      <div v-for="asset in assetsList" :key="asset.id" class="table-row">
         <div>
           <p class="row-title">{{ asset.title }}</p>
           <p class="row-desc">{{ asset.description }}</p>
@@ -129,221 +102,44 @@
       </div>
     </section>
 
-    <el-dialog
-      v-model="detailVisible"
-      :title="activeAsset?.title || '资产详情'"
-      width="820px"
-      class="asset-detail-dialog"
-      :close-on-click-modal="false"
-    >
-      <template v-if="activeAsset">
-        <section class="detail-summary">
-          <div class="summary-item">
-            <p>分类</p>
-            <strong>{{ activeAsset.categoryLabel }}</strong>
-          </div>
-          <div class="summary-item">
-            <p>版本</p>
-            <strong>{{ activeAsset.version }}</strong>
-          </div>
-          <div class="summary-item">
-            <p>状态</p>
-            <strong :class="['status-pill', 'inline', activeAsset.status]">
-              {{ activeAsset.status === 'published' ? '已发布' : '草稿' }}
-            </strong>
-          </div>
-          <div class="summary-item">
-            <p>创建时间</p>
-            <strong>{{ activeAsset.createdAt }}</strong>
-          </div>
-          <div class="summary-item">
-            <p>更新时间</p>
-            <strong>{{ activeAsset.publishedAt }}</strong>
-          </div>
-          <div class="summary-item">
-            <p>作者</p>
-            <strong>{{ activeAsset.author }}</strong>
-          </div>
-        </section>
-
-        <section class="detail-section">
-          <h4>描述</h4>
-          <p>{{ activeAsset.longDescription }}</p>
-        </section>
-
-        <section class="detail-section">
-          <h4>标签</h4>
-          <div class="asset-tags">
-            <span v-for="tag in activeAsset.tags" :key="tag" class="tag-chip">{{ tag }}</span>
-          </div>
-        </section>
-
-        <section class="detail-section">
-          <h4>提示词内容</h4>
-          <div class="prompt-preview">
-            {{ activeAsset.promptContent }}
-          </div>
-        </section>
-      </template>
-
-      <template #footer>
-        <div class="dialog-actions">
-          <el-button type="primary" plain @click="goToWorkshop">编辑</el-button>
-          <el-button type="info">测试</el-button>
-          <el-button type="primary">去发布</el-button>
-        </div>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, onMounted } from 'vue';
+import { Plus, Grid, List, Search, MoreFilled, View, Download, StarFilled } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 import { useRouter } from 'vue-router';
-import {
-  Download,
-  Grid,
-  List,
-  MoreFilled,
-  Plus,
-  Search,
-  StarFilled,
-  View
-} from '@element-plus/icons-vue';
+import { promptApi } from '@/api';
 
 const router = useRouter();
 const viewMode = ref('grid');
 const searchKeyword = ref('');
-const categoryFilter = ref('all');
-const statusFilter = ref('all');
-const sortOption = ref('recent');
-const showOnlyPublished = ref(true);
-const detailVisible = ref(false);
-const activeAsset = ref(null);
+const assetsList = ref([]);
 
 const viewModes = [
   { label: '网格', value: 'grid', icon: Grid },
   { label: '列表', value: 'list', icon: List }
 ];
 
-const categoryOptions = [
-  { label: '全部分类', value: 'all' },
-  { label: '营销推广', value: 'marketing' },
-  { label: '开发文档', value: 'development' },
-  { label: '内容写作', value: 'writing' }
-];
-
-const statusOptions = [
-  { label: '全部状态', value: 'all' },
-  { label: '已发布', value: 'published' },
-  { label: '草稿', value: 'draft' }
-];
-
-const sortOptions = [
-  { label: '最近更新', value: 'recent' },
-  { label: '最高评分', value: 'rating' },
-  { label: '最多使用', value: 'usage' }
-];
-
-const assets = [
-  {
-    id: 1,
-    status: 'published',
-    category: 'marketing',
-    categoryLabel: 'marketing',
-    title: '产品营销文案生成器',
-    description: '快速生成吸引人的产品营销文案，提升转化率',
-    tags: ['营销', '文案', 'AI'],
-    metrics: { views: 1234, uses: 567, rating: 4.8 },
-    author: 'Alice Chen',
-    authorInitial: 'AC',
-    publishedAt: '2024-01-15',
-    createdAt: '2024-01-10',
-    version: 'v2.1.0',
-    longDescription: '快速生成吸引人的产品营销文案，提升转化率，支持多语种自适应。',
-    promptContent: '这是展示初拟内容……'
-  },
-  {
-    id: 2,
-    status: 'published',
-    category: 'development',
-    categoryLabel: 'development',
-    title: 'API文档生成器',
-    description: '自动生成清晰、完整的API文档',
-    tags: ['开发', 'API', '文档'],
-    metrics: { views: 890, uses: 423, rating: 4.6 },
-    author: 'Bob Zhang',
-    authorInitial: 'BZ',
-    publishedAt: '2024-01-14',
-    createdAt: '2024-01-08',
-    version: 'v1.3.2',
-    longDescription: '自动生成清晰、结构化的API文档，覆盖示例、参数说明等模块。',
-    promptContent: '请为以下接口生成API文档......'
-  },
-  {
-    id: 3,
-    status: 'draft',
-    category: 'writing',
-    categoryLabel: 'writing',
-    title: '创意文章写作助手',
-    description: '帮助创作者生成高质量创意内容',
-    tags: ['写作', '创意', '文案'],
-    metrics: { views: 245, uses: 89, rating: 4.2 },
-    author: 'Carol Li',
-    authorInitial: 'CL',
-    publishedAt: '2024-01-12',
-    createdAt: '2024-01-05',
-    version: 'v0.9.0',
-    longDescription: '帮助创作者生成高质量创意内容，提供多种故事框架和灵感提示。',
-    promptContent: '请根据主题生成创意草稿......'
-  }
-];
-
+// 获取列表
+const getList = async () => {
+  const res = await promptApi.aiPromptAssetList({
+    type: 1,
+    pageNum: 1,
+    pageSize: 10
+  })
+  assetsList.value = res.data;
+}
+// 跳转工作台
 const goToWorkshop = () => {
-  router.push('/');
+  router.push({ path: '/home' });
 };
 
-const openAsset = (asset) => {
-  activeAsset.value = asset;
-  detailVisible.value = true;
-};
-
-
-const filteredAssets = computed(() => {
-  let list = [...assets];
-
-  if (showOnlyPublished.value) {
-    list = list.filter((item) => item.status === 'published');
-  }
-
-  if (categoryFilter.value !== 'all') {
-    list = list.filter((item) => item.category === categoryFilter.value);
-  }
-
-  if (statusFilter.value !== 'all') {
-    list = list.filter((item) => item.status === statusFilter.value);
-  }
-
-  if (searchKeyword.value.trim()) {
-    const keyword = searchKeyword.value.trim().toLowerCase();
-    list = list.filter(
-      (item) =>
-        item.title.toLowerCase().includes(keyword) ||
-        item.description.toLowerCase().includes(keyword) ||
-        item.tags.some((tag) => tag.toLowerCase().includes(keyword))
-    );
-  }
-
-  if (sortOption.value === 'rating') {
-    list.sort((a, b) => b.metrics.rating - a.metrics.rating);
-  } else if (sortOption.value === 'usage') {
-    list.sort((a, b) => b.metrics.uses - a.metrics.uses);
-  } else {
-    list.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-  }
-
-  return list;
+onMounted(() => {
+  getList();
 });
+
 </script>
 
 <style scoped>
@@ -352,6 +148,7 @@ const filteredAssets = computed(() => {
   flex-direction: column;
   gap: 24px;
   min-height: 100%;
+  padding: 24px;
 }
 
 .page-header {
