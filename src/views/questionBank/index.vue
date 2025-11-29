@@ -52,8 +52,10 @@
             <span class="status-pill">{{ filterFields(asset.difficulty, 'difficulty') }}</span>
           </div>
         </div>
+
         <h3 class="asset-title">{{ asset.questionTitle }}</h3>
         <p class="asset-desc">{{ asset.questionContent }}</p>
+        
         <div class="asset-meta">
           <span>{{ formatDisplayTime(asset.createTime) }}</span>
           <div>

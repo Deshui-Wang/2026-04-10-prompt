@@ -45,10 +45,7 @@
       >
         <div class="asset-card-header">
           <div class="status-tags">
-            <span class="status-pill" :class="asset.status">
-              {{ asset.status === 'published' ? '已发布' : '草稿' }}
-            </span>
-            <span class="category-pill">{{ asset.categoryLabel }}</span>
+            <span class="category-pill">{{ filterFields(asset.classification, 'classification') }}</span>
           </div>
           <el-dropdown @click.stop>
             <span class="more-anchor">
@@ -57,24 +54,16 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item>查看详情</el-dropdown-item>
-                <el-dropdown-item>复制链接</el-dropdown-item>
-                <el-dropdown-item>导出模版</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
 
-        <h3 class="asset-title">{{ asset.title }}</h3>
-        <p class="asset-desc">{{ asset.description }}</p>
-
-        <div class="asset-tags">
-          <span v-for="tag in asset.tags" :key="tag" class="tag-chip">{{ tag }}</span>
-        </div>
+        <h3 class="asset-title">{{ asset.promptTitle }}</h3>
+        <p class="asset-desc">{{ asset.promptContent }}</p>
 
         <div class="asset-meta">
-          <span><el-icon><View /></el-icon> {{ asset.views }}</span>
-          <span><el-icon><Download /></el-icon> {{ asset.uses }}</span>
-          <span><el-icon><StarFilled /></el-icon> {{ asset.rating }}</span>
+          <span>{{ formatDisplayTime(asset.createTime) }}</span>
         </div>
 
       </article>
@@ -125,7 +114,7 @@ const viewModes = [
 // 获取列表
 const getList = async () => {
   const res = await promptApi.aiPromptAssetList({
-    type: 1,
+    type: 0,
     pageNum: 1,
     pageSize: 10
   })
@@ -134,6 +123,27 @@ const getList = async () => {
 // 跳转工作台
 const goToWorkshop = () => {
   router.push({ path: '/home' });
+};
+// 过滤字段显示
+const filterFields = (val, field) => {
+  const mapping = {
+    classification: {
+      0: '文本',
+      1: '视觉',
+      2: '对话',
+    },
+    difficulty: {
+      1: '简单',
+      2: '中等',
+      3: '困难',
+    },
+  };
+  return mapping[field][val] || '未知';
+};
+// 格式化显示时间
+const formatDisplayTime = (date) => {
+  const target = typeof date === "string" ? new Date(date) : date;
+  return target.toLocaleString();
 };
 
 onMounted(() => {
@@ -200,6 +210,7 @@ onMounted(() => {
   padding: 20px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   box-shadow: 0 12px 30px rgba(32, 62, 121, 0.08);
 }
@@ -229,7 +240,7 @@ onMounted(() => {
 }
 
 .search-input {
-  flex: 1;
+  width: 240px;
 }
 
 .filters {
@@ -352,6 +363,13 @@ onMounted(() => {
 .asset-desc {
   color: #5a6389;
   margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  box-orient: vertical;
+  min-height: 50px;
 }
 
 .asset-tags {
@@ -372,6 +390,7 @@ onMounted(() => {
   display: flex;
   gap: 16px;
   color: #7a8db7;
+  justify-content: space-between;
 }
 
 .asset-meta span {
