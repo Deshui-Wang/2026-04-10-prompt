@@ -61,7 +61,7 @@
                       <p class="history-item-desc" :title="item.promptContent">{{ item.promptContent }}</p>
                     </div>
                     <div>
-                      <el-icon title="存入资产库" @click.stop="saveRegistry(item)"><Collection /></el-icon>
+                      <!-- <el-icon title="存入资产库" @click.stop="saveRegistry(item)"><Collection /></el-icon> -->
                       <el-icon title="删除" @click.stop="deleteHistory(item)"><Delete /></el-icon>
                     </div>
                   </div>
@@ -1286,6 +1286,7 @@ onMounted(() => {
 @media (max-width: 1200px) {
   .main-layout {
     flex-direction: column;
+    gap: 16px;
   }
 
   .left-section,

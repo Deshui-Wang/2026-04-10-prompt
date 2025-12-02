@@ -15,6 +15,11 @@ const routes = [
     name: 'PromptHome',
     component: () => import('@/views/workshop/home.vue')
   },
+  {
+    path: "/zpHome",
+    name: "zpHome",
+    component: () => import(`../views/ZPViews/index.vue`),
+  },
   {//广场
     path: '/promptSquare',
     name: 'PromptSquare',

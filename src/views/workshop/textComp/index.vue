@@ -16,11 +16,10 @@
             class="prompt-textarea"
             maxlength="500"
             show-word-limit
-            :disabled="AnswersVisible || modelAnswersPrompt!=''"
           />
         </div>
         <div class="_right" v-if="optimizeVisible">
-          <h3 class="task-title">AI 优化建议</h3>
+          <h3 class="task-title">优化后结果</h3>
           <markdown-editor-wrap :content="optimizePrompts" :loading="optimizeLoading" />
         </div>
       </div>
@@ -35,11 +34,11 @@
       <!-- chat -->
       <div class="chat_wrap" v-if="AnswersVisible">
         <div class="_left">
-          <h3 class="task-title">模型回答--我输入的提示词</h3>
+          <h3 class="task-title">模型回答--输入 Prompt</h3>
           <markdown-editor-wrap :content="modelAnswersPrompt" :loading="AnswersPromptLoading" />
         </div>
         <div class="_right" v-if="optimizePrompts && (modelAnswersAIPrompt || AnswersAIPromptLoading)">
-          <h3 class="task-title">模型回答--AI优化后的提示词</h3>
+          <h3 class="task-title">模型回答--优化后结果</h3>
           <markdown-editor-wrap :content="modelAnswersAIPrompt" :loading="AnswersAIPromptLoading" />
         </div>
       </div>

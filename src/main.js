@@ -73,7 +73,7 @@ window.addEventListener("message", function (e) {
     useAuthStore().setTframeMeessage(data)
     if(data.tab == 1){
       // 我创建的
-      router.push('/registry')
+      router.push('/home')
     }else{
       // 广场
       router.push('/promptSquare')

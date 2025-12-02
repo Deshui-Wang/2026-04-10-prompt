@@ -561,7 +561,7 @@ const getOutputClass = (type) => {
   font-size: 12px;
   color: #606266;
   line-height: 1.6;
-  margin: 0;
+  margin: 4px 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

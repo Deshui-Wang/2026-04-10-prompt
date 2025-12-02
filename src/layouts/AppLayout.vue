@@ -1,6 +1,6 @@
 ﻿<template>
   <div class="app-body">
-    <aside :class="['sidebar', { collapsed: isCollapsed }]" v-if="!authStore.iframeMessage || authStore.iframeMessage.tab==1">
+    <aside :class="['sidebar', { collapsed: isCollapsed }]" v-if="!authStore.iframeMessage">
       <!-- Logo区域 -->
       <div class="sidebar-header">
         <div class="logo-container">
@@ -44,7 +44,7 @@
           </template>
         </el-menu-item>
 
-        <el-menu-item index="/home" class="menu-item-custom">
+        <el-menu-item index="/home" class="menu-item-custom" v-if="!authStore.iframeMessage || authStore.iframeMessage.tab==1">
           <template #title>
             <div class="menu-item-content">
               <div class="menu-icon">
@@ -55,7 +55,7 @@
           </template>
         </el-menu-item>
 
-        <el-menu-item index="/prompt-training" class="menu-item-custom">
+        <el-menu-item index="/prompt-training" class="menu-item-custom" v-if="false">
           <template #title>
             <div class="menu-item-content">
               <div class="menu-icon">
@@ -66,7 +66,7 @@
           </template>
         </el-menu-item>
 
-        <el-menu-item index="/registry" class="menu-item-custom">
+        <el-menu-item index="/registry" class="menu-item-custom" v-if="false">
           <template #title>
             <div class="menu-item-content">
               <div class="menu-icon">
@@ -77,7 +77,7 @@
           </template>
         </el-menu-item>
 
-        <el-menu-item index="/questionBank" class="menu-item-custom" v-if="authStore.userInfo?.username == 'zjf'">
+        <el-menu-item index="/questionBank" class="menu-item-custom" v-if="false">
           <template #title>
             <div class="menu-item-content">
               <div class="menu-icon">

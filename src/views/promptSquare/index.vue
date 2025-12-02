@@ -1,8 +1,8 @@
 <!-- 提示词广场 -->
 <template>
-  <div class="prompt_square_wrap">
+  <div class="prompt_square_wrap" :class="!authStore.iframeMessage ? '' : 'bg-white'">
     <!-- 标题和描述 -->
-    <div class="prompt_square_head">
+    <div class="prompt_square_head" v-if="!authStore.iframeMessage">
       <div class="header-info">
         <h1 class="page-title">提示词广场</h1>
         <p class="page-subtitle mt-8px">发现和使用高质量的AI提示词模板，提升你的AI交互体验</p>
@@ -134,8 +134,10 @@
 import { onMounted, ref, toRefs, reactive, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { promptApi } from "@/api";
-import {CopyUtils} from "@/utils/copyUtils.js";
+import { CopyUtils } from "@/utils/copyUtils.js";
+import { useAuthStore } from '@/stores/auth';
 
+const authStore = useAuthStore();
 
 const data = reactive({
   classifyList: [],
@@ -230,6 +232,9 @@ onMounted(() => {
 
 </script>
 <style lang="scss" scoped>
+.bg-white {
+  background: white;
+}
 .prompt_square_wrap {
   width: 100%;
   height: 100%;
