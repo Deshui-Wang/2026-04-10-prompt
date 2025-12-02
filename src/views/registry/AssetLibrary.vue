@@ -84,6 +84,10 @@
       </div>
     </section>
 
+    <div class="no_data" v-if="!assetsList.length">
+      暂无数据
+    </div>
+
     <!-- 详情弹窗 -->
     <el-dialog
       v-model="detailDialogVisible"
@@ -160,7 +164,9 @@ const handlePreview = (asset) => {
 };
 // 删除
 const handleDel = (asset) => {
-  promptApi.aiPromptAssetDel([asset.id]).then((res)=>{
+  promptApi.aiPromptAssetDel({
+    id: asset.id
+  }).then((res)=>{
     if(res.code !== 0){
       ElMessage.error(res.msg || '删除失败');
       return;
@@ -189,6 +195,13 @@ onMounted(() => {
   gap: 24px;
   min-height: 100%;
   padding: 24px;
+}
+
+.no_data {
+  text-align: center;
+  color: #7a8db7;
+  font-size: 16px;
+  margin-top: 40px;
 }
 
 .page-header {

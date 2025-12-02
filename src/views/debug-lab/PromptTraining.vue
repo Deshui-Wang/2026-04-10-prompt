@@ -56,6 +56,10 @@
             <div class="prompt-content">{{ curQstData.questionContent }}</div>
           </div>
         </div>
+
+        <div v-else class="no_qst">
+          没有试题信息
+        </div>
       </section>
 
       <section class="panel draft-panel" v-loading="submitLoading">
@@ -124,7 +128,7 @@
             type="primary"
             size="large"
             class="submit-btn"
-            :disabled="!!aiResult?.id || !canSubmit"
+            :disabled="!!aiResult?.id || !canSubmit || !curQstData"
             @click="handleSubmit"
             >提交评分</el-button
           >
@@ -773,6 +777,12 @@ onMounted(async () => {
 .prompt-training-lab::-webkit-scrollbar-thumb,
 .prompt-training-lab::-webkit-scrollbar-track {
   background: transparent;
+}
+
+.no_qst {
+  color: #8a97b8;
+  text-align: center;
+  padding: 40px 0;
 }
 
 .page-header {

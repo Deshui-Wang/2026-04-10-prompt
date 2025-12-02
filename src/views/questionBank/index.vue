@@ -90,6 +90,10 @@
       </div>
     </section>
 
+    <div class="no_data" v-if="!qstList.length">
+      暂无数据
+    </div>
+
     <!-- 创建 -->
     <el-dialog
       v-model="createVisible"
@@ -283,6 +287,13 @@ onMounted(async () => {
   gap: 24px;
   min-height: 100%;
   padding: 24px;
+}
+
+.no_data {
+  text-align: center;
+  color: #7a8db7;
+  font-size: 16px;
+  margin-top: 40px;
 }
 
 .page-header {
