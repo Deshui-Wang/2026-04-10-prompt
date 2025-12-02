@@ -57,6 +57,34 @@ export const aiPromptAssetList = (params) => {
   );
 }
 
+// 资产库 -- 保存到资产库
+export const aiPromptAssetSaveAsset = (params) => {
+  return request(
+    "/api-ai/aiPromptAsset/saveAsset",
+    params,
+    {
+      method: "post",
+    }
+  );
+}
+
+// 资产库 -- 删除
+export const aiPromptAssetDel = (params) => {
+  return request(
+    "/api-ai/aiPromptAsset/delete",
+    params,
+    {
+      method: "post",
+    }
+  );
+}
+
+
+
+
+
+
+
 
 
 

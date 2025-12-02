@@ -16,11 +16,12 @@
           trigger="click"
           class="task-type-dropdown"
           @command="handleTaskTypeCommand"
+          :disabled="true"
         >
           <span class="feature-dropdown-trigger">
             <el-icon><Guide /></el-icon>
             <span>{{ taskTypeLabel }}</span>
-            <el-icon><ArrowDown /></el-icon>
+            <!-- <el-icon><ArrowDown /></el-icon> -->
           </span>
           <template #dropdown>
             <el-dropdown-menu class="task-type-dropdown-menu">
@@ -51,10 +52,18 @@
                   class="history-dropdown-item"
                 >
                   <div class="history-item">
-                    <p class="history-item-title">
-                      {{ item.promptTitle }} · {{ formatDisplayTime(item.createTime) }}
-                    </p>
-                    <p class="history-item-desc">{{ item.promptContent }}</p>
+                    <div class="item_wrap">
+                      <p class="history-item-title">
+                        <span :title="item.promptTitle">{{ item.promptTitle }}</span>
+                         · 
+                        <span>{{ formatDisplayTime(item.createTime) }}</span>
+                      </p>
+                      <p class="history-item-desc" :title="item.promptContent">{{ item.promptContent }}</p>
+                    </div>
+                    <div>
+                      <el-icon title="存入资产库" @click.stop="saveRegistry(item)"><Collection /></el-icon>
+                      <el-icon title="删除" @click.stop="deleteHistory(item)"><Delete /></el-icon>
+                    </div>
                   </div>
                 </el-dropdown-item>
               </template>
@@ -69,7 +78,6 @@
       </div>
 
       <div class="feature-actions">
-        <model-select v-model="curModel"/>
         <el-button
           type="primary"
           size="large"
@@ -107,8 +115,8 @@
         <text-comp
           v-if="taskType === 'text'"
           v-model:promptInput="promptInput"
-          :curModel="curModel"
-          @generate-back="handleGenerateBack"
+          :historyData="historyData"
+          ref="textCompRef"
         />
         <!-- 视觉理解 -->
         <visual-comp
@@ -127,6 +135,7 @@
       <transition name="slide-fade">
         <div v-if="showAssistantPanel" class="right-section">
           <AssistantPanel
+            :prompt-input="promptInput"
             :content-modified="assistantContentModified"
             @close="showAssistantPanel = false"
             @analysis-started="handleAnalysisStarted"
@@ -146,15 +155,14 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import GeneratePrompt from "./components/GeneratePrompt.vue";
 import LeftHome from "./leftHome/index.vue";
 import AssistantPanel from "./AssistantPanel.vue";
-import modelSelect from "./components/modelSelect.vue";
 import TextComp from "./textComp/index.vue";
 import VisualComp from "./visualComp/index.vue";
 import DialogueComp from "./dialogueComp/index.vue";
 import { promptApi } from "@/api";
 import { frameworkPromptTemplates } from "@/constants/template";
+import { formatDisplayTime } from '@/utils/common';
 
 
 const TASK_TYPE_LABEL_MAP = {
@@ -163,6 +171,11 @@ const TASK_TYPE_LABEL_MAP = {
   dialogue: "多轮对话",
   image: "文生图",
   video: "文生视频",
+};
+const classificationMap = {
+  text: 0,
+  visual: 1,
+  dialogue: 2,
 };
 const taskType = ref("text");// 任务类型
 // 任务类型标签
@@ -175,8 +188,8 @@ const handleTaskTypeCommand = (type) => {
   taskType.value = type;
 };
 
-const curModel = ref("qwen-max-latest");// 当前选择模型
 
+const textCompRef = ref(null);
 const promptInput = ref(""); // 提示词输入
 const projectHistory = ref([]);// 历史版本列表
 // 提交版本按钮禁用状态
@@ -202,52 +215,99 @@ const getHistoryList = () => {
     console.error("获取历史版本列表失败", error);
   });
 }
+const historyData = ref(null)
 // 历史版本选择回填
 const handleHistoryCommand = (historyId) => {
   if (historyId === "empty") return;
   const record = projectHistory.value.find((item) => item.id === historyId);
   if (record) {
     promptInput.value = record.promptContent;
+    console.log("回填历史版本内容：", record);
+    historyData.value = record;
   }
-};
-// 格式化显示时间
-const formatDisplayTime = (date) => {
-  const target = typeof date === "string" ? new Date(date) : date;
-  return target.toLocaleString();
 };
 // 提交版本
 const handleSubmitVersion = () => {
   if (submitVersionDisabled.value) {
-    ElMessage.warning("请先完善当前任务内容");
+    ElMessage.warning("请先输入Prompt内容后再提交");
     return;
   }
+
+  const historyReply = JSON.parse(projectHistory.value[0]?.promptReply || '{}');
+  const newa = JSON.stringify({
+    modelAnswersPrompt: historyReply.modelAnswersPrompt,
+    modelAnswersAIPrompt: historyReply.modelAnswersAIPrompt,
+  });
+  const newb = JSON.stringify({
+    modelAnswersPrompt: textCompRef.value.modelAnswersPrompt || '',
+    modelAnswersAIPrompt: textCompRef.value.modelAnswersAIPrompt || '',
+  });
+
+  if(promptInput.value == projectHistory.value[0]?.promptContent
+    && textCompRef.value.optimizePrompts == projectHistory.value[0]?.promptOptimize
+    && newa === newb
+  ){
+    ElMessage.warning("当前内容与最新版本相同，无需提交");
+    return;
+  }
+
+  // 输入验证器
+  const inputValidator = (value) => {
+    if (!value || !value.trim()) {
+      return "标题不能为空";
+    }
+    if (value.trim().length > 50) {
+      return "标题长度不能超过50个字符";
+    }
+    return true;
+  };
+
   // 提交版本输入一个标题
   ElMessageBox.prompt("请输入提示词标题", "提交版本", {
     confirmButtonText: "提交",
     cancelButtonText: "取消",
     inputValue: "",
+    inputValidator: inputValidator,
+    inputErrorMessage: "标题不能为空且不能超过50个字符",
   })
     .then(({ value }) => {
-      submitPromptVersion(value);
+      const title = value.trim();
+      console.log("提交的标题：", title);
+
+      const promptReply = {
+        modelAnswersPrompt: textCompRef.value.modelAnswersPrompt || '',
+        modelAnswersAIPrompt: textCompRef.value.modelAnswersAIPrompt || '',
+        curModel: textCompRef.value.curModel || 'qwen-max-latest',
+      }
+
+      const params = {
+        "classification": classificationMap[taskType.value] || 0,
+        "promptContent": promptInput.value.trim(),//提示词内容
+        "promptTitle": title,//提示词标题
+        "type": 0,//提示词类别 0：工作台；1：资源库
+        "promptOptimize": textCompRef.value.optimizePrompts || '',
+        "promptReply": JSON.stringify(promptReply),
+      };
+      
+
+      console.log("提交的params：", params);
+
+      submitPromptVersion(params);
     })
     .catch(() => {
       
     });
 };
 // 提交提示词版本到后端
-const submitPromptVersion = (title) => {
-  const params = {
-    "promptContent": promptInput.value.trim(),//提示词内容
-    "promptTitle": title,//提示词标题
-    "type": 0,//提示词类别 0：工作台；1：资源库
-  };
+const submitPromptVersion = (params) => {
   promptApi.aiPromptAssetSave(params).then((res) => {
-    if(res && res.code === 200)
-    getHistoryList();
-    ElMessage.success("保存成功");
-  }).catch((error) => {
-    console.error("提示词版本保存失败", error);
-  });
+    if(res && res.code === 0){
+      getHistoryList();
+      ElMessage.success("保存成功");
+    }else{
+      ElMessage.error(res.msg || "保存失败");
+    }
+  })
 };
 // 切换辅助功能面板显示状态
 const toggleAssistantPanel = () => {
@@ -259,9 +319,50 @@ const handleAnalysisStarted = () => {
   lastAnalysisContent.value = promptInput.value;
   assistantContentModified.value = false;
 };
+// 存入资产库
+const saveRegistry = (item) => {
+  promptApi.aiPromptAssetSaveAsset({
+    "classification": classificationMap[taskType.value] || 0,
+    "promptContent": item.promptContent,//提示词内容
+    "promptTitle": item.promptTitle,//提示词标题
+    "type": 1,//提示词类别 0：工作台；1：资源库
+    "id": item.id,
+  }).then((res) => {
+    if(res && res.code === 0){
+      ElMessage.success("已存入资产库");
+    }else{
+      ElMessage.error(res.msg || "存入失败");
+    }
+  })
+};
+// 删除历史版本
+const deleteHistory = (item) => {
+  ElMessageBox.confirm(
+    "确定要删除该历史版本吗？删除后不可恢复。",
+    "删除确认",
+    {
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+      type: "warning",
+    }
+  )
+    .then(() => {
+      promptApi.aiPromptAssetDel({
+        id: item.id
+      }).then((res) => {
+        if(res.code !== 0){
+          ElMessage.error(res.msg || '删除失败');
+          return;
+        }
+        ElMessage.success('删除成功');
+        getHistoryList();
+      })
+    })
+    .catch(() => {
+      
+    });
+};
 
-
-const showGenerateSection = ref(false);// 是否展示生成提示词区域
 
 // 插入示例
 const buildFewShotPrompt = (selection) => {
@@ -283,7 +384,6 @@ const buildFewShotPrompt = (selection) => {
 // 选择框架或模板
 const handleSelectFramework = (payload) => {
   if (!payload) return;
-  showGenerateSection.value = false;
 
   if (frameworkPromptTemplates[payload.id]) {
     promptInput.value = frameworkPromptTemplates[payload.id];
@@ -302,12 +402,6 @@ const handleSelectFramework = (payload) => {
   promptInput.value = payload.description || "";
 };
 
-
-
-
-
-
-
 // 监听promptInput变化，检测内容是否被修改
 watch(
   () => promptInput.value,
@@ -319,380 +413,14 @@ watch(
   }
 );
 
-
-
-
-
-
-
-
-// 项目与历史
-const projects = ref([
-  { id: "project-1", name: "客服对话助手" },
-  { id: "project-2", name: "产品文案生成" },
-  { id: "project-3", name: "DALL-E 图片项目" },
-]);
-const currentProjectId = ref(projects.value[0]?.id || "");
-
-
-
-
-
 // 选中的对话场景（用于多轮对话）
 const selectedScenario = ref(null);
-
-const canOptimize = computed(
-  () => !!optimizeInput.value.trim() && !!promptInput.value.trim()
-);
-const isBusy = computed(() => isProcessing.value || isTyping.value);
-const processingMessage = computed(() => "正在为你生成智能提示词");
-
-const escapeHtml = (str = "") =>
-  str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
-const formatWithPlaceholders = (str = "") => {
-  if (!str) return "";
-  return escapeHtml(str).replace(
-    /(\{\{[\s\S]*?\}\})/g,
-    '<span class="placeholder-highlight">$1</span>'
-  );
-};
-
-const originalInputSnapshot = ref("");
-const formattedTypedContent = computed(() =>
-  formatWithPlaceholders(typedContent.value)
-);
-const formattedOriginalContent = computed(() =>
-  formatWithPlaceholders(originalInputSnapshot.value || promptInput.value)
-);
-const hasTypedContent = computed(() => Boolean(typedContent.value.trim()));
-const showComparison = computed(() => isTyping.value || hasTypedContent.value);
-
-// 是否展示"生成提示词"区域
-const runSeed = ref(0);
-const runOptimizationNote = ref("");
-
-
-// 中心输入区优化与模型体验
-const showOptimizeArea = ref(false);
-const optimizeInput = ref("");
-const isProcessing = ref(false);
-const isTyping = ref(false);
-const currentAction = ref(null);
-const typedContent = ref("");
-const lastOptimizationNote = ref("");
-const modelPopoverVisible = ref(false);
-const modelSearchKeyword = ref("");
-
-const generationModelOptions = [
-  {
-    value: "deepseek-v3-0324",
-    label: "Deepseek-v3-0324",
-    description: "旗舰级逻辑与代码模型，偏好精炼输出",
-    badge: "DS",
-    vendor: "Deepseek",
-    latency: "≈2.8s",
-    capabilities: ["推理", "代码", "低延迟"],
-    recommended: true,
-    promptHint: "强化代码与逻辑推理，生成内容偏精简。",
-  },
-  {
-    value: "doubao-1.5-thinking-vision-pro-32k-250428",
-    label: "Doubao 1.5 Thinking Vision Pro · 32K",
-    description: "多模态深度推理，兼顾图像理解与上下文分析",
-    badge: "DB",
-    vendor: "Doubao",
-    latency: "≈3.4s",
-    capabilities: ["多模态", "推理", "32K"],
-    promptHint: "适合多模态推理，强调观察图像细节与说明。",
-  },
-  {
-    value: "doubao-1.5-pro-32k-character-250228",
-    label: "Doubao 1.5 Pro Character · 32K",
-    description: "角色驱动表达，擅长拟人化场景与创作",
-    badge: "DB",
-    vendor: "Doubao",
-    latency: "≈2.9s",
-    capabilities: ["角色扮演", "创作", "32K"],
-    promptHint: "角色驱动表达能力强，适合拟人化与剧情任务。",
-  },
-  {
-    value: "doubao-1.5-thinking-pro-32k-250415",
-    label: "Doubao 1.5 Thinking Pro · 32K",
-    description: "链式思考强化，分析步骤细腻完整",
-    badge: "DB",
-    vendor: "Doubao",
-    latency: "≈3.1s",
-    capabilities: ["推理", "长链路", "分析"],
-    promptHint: "偏向深度思考链路，可生成更详细的分析步骤。",
-  },
-  {
-    value: "doubao-1.5-vision-pro-32k-250328",
-    label: "Doubao 1.5 Vision Pro · 32K",
-    description: "高分辨率视觉输入，结构化视觉结论",
-    badge: "DB",
-    vendor: "Doubao",
-    latency: "≈3.0s",
-    capabilities: ["视觉", "结构化", "多模态"],
-    promptHint: "支持高分辨率视觉输入，善于结构化视觉结论。",
-  },
-  {
-    value: "doubao-seed-1.6-thinking-250715",
-    label: "Doubao Seed 1.6 Thinking",
-    description: "轻量快响应，适合原型探索与快速验证",
-    badge: "DB",
-    vendor: "Doubao",
-    latency: "≈1.9s",
-    capabilities: ["轻量", "快速", "低成本"],
-    promptHint: "轻量快速迭代模型，适合初稿构思与探索。",
-  },
-];
-
-const selectedModelValue = ref(generationModelOptions[0].value);
-const selectedModel = computed(
-  () =>
-    generationModelOptions.find(
-      (item) => item.value === selectedModelValue.value
-    ) || generationModelOptions[0]
-);
-const filteredModelOptions = computed(() => {
-  const keyword = modelSearchKeyword.value.trim().toLowerCase();
-  if (!keyword) return generationModelOptions;
-  return generationModelOptions.filter((model) => {
-    const capabilitiesText = (model.capabilities || []).join(" ");
-    const haystack = `${model.label} ${model.description} ${
-      model.vendor || ""
-    } ${capabilitiesText}`.toLowerCase();
-    return haystack.includes(keyword);
-  });
-});
-
-watch(modelPopoverVisible, (visible) => {
-  if (!visible) {
-    modelSearchKeyword.value = "";
-  }
-});
-
-let typingTimer = null;
-let processingTimer = null;
-
-
-
-
-const buildOptimizedPrompt = (
-  source,
-  optimizationNote = "",
-  model = selectedModel.value
-) => {
-  const normalizedSource =
-    (source && source.trim()) ||
-    "请结合业务背景，生成一个结构化且可执行的高质量提示词。";
-
-  const sections = [
-    `🤖 当前模型：${model.label}`,
-    model.promptHint,
-    "🎯 原始提示词",
-    normalizedSource,
-    "✨ 优化方向",
-    optimizationNote.trim() ||
-      "从角色、输入、步骤与输出格式四个维度，自动进行结构化强化。",
-  ];
-
-  sections.push(
-    "📋 建议结构",
-    "1. 角色与目标：交代身份、目标与使用背景；",
-    "2. 关键输入：列出必须引用的数据与约束；",
-    "3. 执行步骤：分点说明思考或生成顺序；",
-    "4. 输出规范：定义格式、语言与字数。"
-  );
-
-  return sections.filter(Boolean).join("\n\n");
-};
-
-const cleanupOptimizeTimers = () => {
-  if (typingTimer) {
-    clearInterval(typingTimer);
-    typingTimer = null;
-  }
-  if (processingTimer) {
-    clearTimeout(processingTimer);
-    processingTimer = null;
-  }
-};
-
-const resetOptimizeState = () => {
-  cleanupOptimizeTimers();
-  isProcessing.value = false;
-  isTyping.value = false;
-  typedContent.value = "";
-  currentAction.value = null;
-};
-
-const runTypewriter = (content) => {
-  if (!content) return;
-  resetOptimizeState();
-  currentAction.value = "optimize";
-  isProcessing.value = true;
-  processingTimer = setTimeout(() => {
-    isProcessing.value = false;
-    isTyping.value = true;
-    let index = 0;
-    typedContent.value = "";
-    typingTimer = setInterval(() => {
-      typedContent.value += content[index];
-      index += 1;
-      if (index >= content.length) {
-        cleanupOptimizeTimers();
-        isTyping.value = false;
-        currentAction.value = null;
-      }
-    }, 18);
-  }, 900);
-};
-
-const handleShowOptimize = () => {
-  showOptimizeArea.value = true;
-};
-
-const handleCancelOptimize = () => {
-  showOptimizeArea.value = false;
-  optimizeInput.value = "";
-  lastOptimizationNote.value = "";
-  resetOptimizeState();
-  originalInputSnapshot.value = "";
-};
-
-const handleOptimizePrompt = () => {
-  if (isBusy.value || !canOptimize.value) return;
-  showOptimizeArea.value = false;
-  lastOptimizationNote.value = optimizeInput.value.trim();
-  originalInputSnapshot.value = promptInput.value;
-  const content = buildOptimizedPrompt(
-    promptInput.value,
-    lastOptimizationNote.value,
-    selectedModel.value
-  );
-  runTypewriter(content);
-};
-
-const handleModelChange = (value) => {
-  if (selectedModelValue.value === value) {
-    modelPopoverVisible.value = false;
-    return;
-  }
-  selectedModelValue.value = value;
-  ElMessage.success(`已切换模型：${selectedModel.value.label}`);
-  modelPopoverVisible.value = false;
-};
-
-
-
-
-
-
-
-
-
-
-
-
 // 选择对话场景（从LeftHome组件触发）
 const handleSelectScenario = (scenario) => {
   if (!scenario) return;
   selectedScenario.value = scenario;
   ElMessage.success(`已选择场景：${scenario.title}`);
 };
-
-
-
-// 提交处理
-const handleSubmit = () => {
-  if (isBusy.value) {
-    ElMessage.info("提示词优化中，请稍后再生成");
-    return;
-  }
-  if (!promptInput.value.trim()) {
-    ElMessage.warning("请输入提示词内容");
-    return;
-  }
-
-  // 展示生成提示词区域，仅更新从主要任务区域以下的内容
-  runOptimizationNote.value = lastOptimizationNote.value.trim();
-  runSeed.value += 1;
-  showGenerateSection.value = true;
-
-  ElMessage.success(
-    runOptimizationNote.value
-      ? "已生成原始输入与优化提示词的双视图回复"
-      : "已生成当前提示词的模型回复"
-  );
-};
-
-const handleGenerateBack = () => {
-  showGenerateSection.value = false;
-};
-
-
-
-
-
-
-
-
-
-
-const getDifficultyType = (difficulty) => {
-  const types = {
-    beginner: "success",
-    intermediate: "warning",
-    advanced: "danger",
-  };
-  return types[difficulty] || "info";
-};
-
-const getDifficultyLabel = (difficulty) => {
-  const labels = {
-    beginner: "入门",
-    intermediate: "进阶",
-    advanced: "高级",
-  };
-  return labels[difficulty] || difficulty;
-};
-
-
-
-
-
-
-
-
-
-const preservePromptOnModeReset = ref(false);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-onBeforeUnmount(() => {
-  cleanupOptimizeTimers();
-});
-
 
 onMounted(() => {
   // 获取历史版本列表
@@ -791,9 +519,22 @@ onMounted(() => {
   min-width: 220px;
 }
 
-.history-dropdown-item {
+:deep(.history-dropdown-item) {
   white-space: normal;
-  max-width: 320px;
+  max-width: 400px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.item_wrap {
+  flex: 1;
+  min-width: 0;
 }
 
 .history-item-title {
@@ -801,13 +542,27 @@ onMounted(() => {
   font-size: 13px;
   color: #303133;
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.history-item-title span:first-child {
+  max-width: calc(100% - 130px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .history-item-desc {
+  width: 100%;
   margin: 0;
   font-size: 12px;
   color: #606266;
   line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .history-empty {

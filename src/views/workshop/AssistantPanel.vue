@@ -35,8 +35,8 @@
           </div>
 
           <!-- 已分析状态：显示分析内容 -->
-          <div v-else class="analysis-content">
-            <div class="analysis-section">
+          <div v-else class="analysis-content" v-loading="!analysisReport">
+            <div class="analysis-section" v-if="analysisReport">
               <div class="section-header">
                 <div class="section-header-top">
                   <div>
@@ -56,8 +56,8 @@
                 </div>
               </div>
               <div class="insight-grid">
-                <div
-                  v-for="item in analysisReport.quality"
+                <!-- <div
+                  v-for="item in analysisReport.quality_analysis"
                   :key="item.title"
                   class="insight-card"
                 >
@@ -66,40 +66,74 @@
                     评分：<span :class="['score-badge', `score-${item.level}`]">{{ item.score }}</span>
                   </p>
                   <p class="insight-desc">{{ item.detail }}</p>
+                </div> -->
+
+                <div class="insight-card">
+                  <p class="insight-title">结构清晰度</p>
+                  <p class="insight-meta">
+                    评分：
+                    <span :class="['score-badge', `score-${filterLevel(analysisReport.quality_analysis.structure_clarity.scores)}`]">
+                      {{ analysisReport.quality_analysis.structure_clarity.scores }}
+                    </span>
+                  </p>
+                  <p class="insight-desc">{{ analysisReport.quality_analysis.structure_clarity.desc }}</p>
                 </div>
+                
+                <div class="insight-card">
+                  <p class="insight-title">上下文充分度</p>
+                  <p class="insight-meta">
+                    评分：
+                    <span :class="['score-badge', `score-${filterLevel(analysisReport.quality_analysis.context_sufficiency.scores)}`]">
+                      {{ analysisReport.quality_analysis.context_sufficiency.scores }}
+                    </span>
+                  </p>
+                  <p class="insight-desc">{{ analysisReport.quality_analysis.context_sufficiency.desc }}</p>
+                </div>
+                
+                <div class="insight-card">
+                  <p class="insight-title">变量约束力度</p>
+                  <p class="insight-meta">
+                    评分：
+                    <span :class="['score-badge', `score-${filterLevel(analysisReport.quality_analysis.variable_constraints.scores)}`]">
+                      {{ analysisReport.quality_analysis.variable_constraints.scores }}
+                    </span>
+                  </p>
+                  <p class="insight-desc">{{ analysisReport.quality_analysis.variable_constraints.desc }}</p>
+                </div>
+                
               </div>
             </div>
 
-            <div class="analysis-section">
+            <div class="analysis-section" v-if="analysisReport">
               <div class="section-header">
                 <h4>优化建议</h4>
                 <span class="section-subtitle">随机建议帮助提升提示词表现</span>
               </div>
               <ul class="suggestion-list">
-                <li v-for="(suggestion, index) in analysisReport.suggestions" :key="index">
+                <li v-for="(suggestion, index) in analysisReport.optimization_suggestions" :key="index">
                   <span class="suggestion-index">建议 {{ index + 1 }}</span>
                   <p class="suggestion-text">{{ suggestion }}</p>
                 </li>
               </ul>
             </div>
 
-            <div class="analysis-section">
+            <div class="analysis-section" v-if="analysisReport">
               <div class="section-header">
                 <h4>变量检测</h4>
                 <span class="section-subtitle">随机抽取潜在变量并提示风险</span>
               </div>
               <div class="variable-list">
                 <div
-                  v-for="variable in analysisReport.variables"
-                  :key="variable.name"
+                  v-for="variable in analysisReport.variable_risks"
+                  :key="variable.word"
                   class="variable-item"
                 >
                   <div>
-                    <p class="variable-name">{{ variable.name }}</p>
-                    <p class="variable-desc">{{ variable.hint }}</p>
+                    <p class="variable-name">{{ variable.word }}</p>
+                    <p class="variable-desc">{{ variable.risk_desc }}</p>
                   </div>
-                  <el-tag :type="variable.risk === '高' ? 'danger' : 'warning'">
-                    风险：{{ variable.risk }}
+                  <el-tag :type="variable.risk_level === '高' ? 'danger' : 'warning'">
+                    风险：{{ variable.risk_level }}
                   </el-tag>
                 </div>
               </div>
@@ -110,90 +144,42 @@
         <el-tab-pane label="测试工具" name="testing">
           <div class="testing-content">
             <!-- 第一部分：模型选择 -->
-            <div class="testing-section">
-              <h4 class="model-selection-title">模型选择</h4>
-              <div class="model-selection-list">
-                <div
-                  v-for="model in testModels"
-                  :key="model.value"
-                  class="model-selection-item"
-                  @click="toggleModelSelection(model.value)"
-                >
-                  <el-checkbox
-                    :model-value="selectedTestModels.includes(model.value)"
-                    @change="toggleModelSelection(model.value)"
-                    @click.stop
-                  />
-                  <span class="model-selection-label">{{ model.label }}</span>
-                </div>
-              </div>
-              <div class="testing-actions">
-                <el-button
-                  color="#6366f1"
-                  :icon="VideoPlay"
-                  :disabled="selectedTestModels.length === 0 || isRunningTest"
-                  :loading="isRunningTest"
-                  @click="runTest"
-                  class="run-test-button"
-                >
-                  运行测试
-                </el-button>
-              </div>
-            </div>
+            <model-select v-model="curModel" multiple :limit="4" :width="`100%`" />
 
             <!-- 第二部分：对比视图 -->
             <transition name="fade">
-              <div v-if="showComparison" class="testing-section comparison-section">
+              <div v-if="curModelReply.length" class="testing-section comparison-section">
                 <div class="section-header">
                   <h4>模型对比结果</h4>
                   <span class="section-subtitle">基于当前提示词的测试数据</span>
                 </div>
                 <div class="comparison-cards-wrapper">
                   <div
-                    v-for="(row, index) in comparisonData"
+                    v-for="(row, index) in curModelReply"
                     :key="index"
                     class="model-comparison-card"
+                    v-loading="row.aiReplyLoading"
                   >
                     <div class="model-card-header">
                       <div class="model-cell">
-                        <span class="model-badge">{{ row.badge }}</span>
+                        <img :src="iconMap[row.model]" alt="">
                         <span class="model-name">{{ row.model }}</span>
                       </div>
                     </div>
                     <div class="model-metrics">
                       <div class="metric-item">
                         <span class="metric-label">响应时间</span>
-                        <span :class="['metric-value', getResponseTimeClass(row.responseTime)]">
-                          {{ row.responseTime }}ms
+                        <span :class="['metric-value', getResponseTimeClass(row.aiReply.latency)]">
+                          {{ Math.floor((row.aiReply.latency) * 1000) }}ms
                         </span>
                       </div>
                       <div class="metric-item">
                         <span class="metric-label">Token消耗</span>
-                        <span class="metric-value">{{ row.tokenUsage }}</span>
-                      </div>
-                      <div class="metric-item">
-                        <span class="metric-label">成功率</span>
-                        <div class="metric-progress">
-                          <el-progress
-                            :percentage="row.successRate"
-                            :color="getSuccessRateColor(row.successRate)"
-                            :stroke-width="8"
-                          />
-                        </div>
-                      </div>
-                      <div class="metric-item">
-                        <span class="metric-label">质量评分</span>
-                        <span :class="['score-badge', `score-${getQualityLevel(row.qualityScore)}`]">
-                          {{ row.qualityScore }}
-                        </span>
-                      </div>
-                      <div class="metric-item">
-                        <span class="metric-label">平均延迟</span>
-                        <span class="metric-value">{{ row.avgLatency }}ms</span>
+                        <span class="metric-value">{{ row.aiReply.total_tokens }}</span>
                       </div>
                       <div class="metric-item">
                         <span class="metric-label">预估成本</span>
-                        <span class="metric-value">${{ row.cost }}</span>
+                        <span class="metric-value">{{ row.aiReply.total_price }} {{ row.aiReply.currency }}</span>
                       </div>
                     </div>
                   </div>
@@ -208,10 +194,23 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import { Close, RefreshRight, MagicStick, VideoPlay } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
+import axios from 'axios';
+import modelSelect from "@/views/workshop/components/modelSelect.vue";
+import { fetchSSE, scrollComparisonToBottom } from '@/utils/workflow';
+import { iconMap } from '@/constants/model';
+
+import { useAuthStore } from '@/stores/auth';
+import { ms } from 'element-plus/es/locale/index.mjs';
+const authStore = useAuthStore();
 
 const props = defineProps({
+  promptInput: {
+    type: String,
+    required: true
+  },
   contentModified: {
     type: Boolean,
     default: false
@@ -224,84 +223,183 @@ const activeTab = ref('analysis');
 
 // 是否已执行分析
 const hasAnalyzed = ref(false);
-
-const analysisReport = ref({
-  quality: [],
-  suggestions: [],
-  variables: []
-});
-
-const qualitySamples = [
-  {
-    title: '结构清晰度',
-    detail: '提示词结构分明，信息层次较好，但可添加约束示例辅助模型理解。',
-    score: 8.6,
-    level: 'high'
-  },
-  {
-    title: '目标精准度',
-    detail: '目标描述明确但没有指出期望的输出格式，可能导致结果不稳定。',
-    score: 7.8,
-    level: 'medium'
-  },
-  {
-    title: '上下文充分度',
-    detail: '背景描述不足，建议增加用户场景和角色设定以提升准确性。',
-    score: 6.9,
-    level: 'medium'
-  },
-  {
-    title: '变量约束力度',
-    detail: '变量约束缺失，模型可能自行编造细节，建议添加常见异常说明。',
-    score: 6.2,
-    level: 'low'
-  }
-];
-
-const suggestionSamples = [
-  '补充输入与输出的示例对，提高模型对格式的遵循度。',
-  '加入“不需要的内容”描述，限制模型生成冗余信息。',
-  '明确任务角色（如专家身份），让模型保持特定语气与视角。',
-  '拆分复杂需求为多步指令，并在提示词中标明执行顺序。',
-  '提供关键变量的默认值和取值范围，避免模型随意臆造。'
-];
-
-const variableSamples = [
-  { name: 'user_profile', hint: '缺少用户画像，模型难以理解目标人群。', risk: '高' },
-  { name: 'tone', hint: '没有限定语气，输出风格可能与品牌不符。', risk: '中' },
-  { name: 'channel', hint: '未指定发布渠道，模型无法优化内容长度。', risk: '中' },
-  { name: 'forbidden_list', hint: '缺少禁用词，可能触发不当内容。', risk: '高' },
-  { name: 'dataset_ref', hint: '引用数据集为空，导致事实依据不足。', risk: '中' }
-];
-
-const getRandomItems = (list, count) => {
-  const copy = [...list];
-  const result = [];
-  for (let i = 0; i < count && copy.length; i += 1) {
-    const index = Math.floor(Math.random() * copy.length);
-    result.push(copy.splice(index, 1)[0]);
-  }
-  return result;
+const analysisReport = ref(null);
+// 评分等级过滤函数
+const filterLevel = (score) => {
+  if (score >= 8) return 'high';
+  if (score >= 5) return 'medium';
+  return 'low';
 };
-
-const regenerateAnalysis = () => {
-  analysisReport.value = {
-    quality: getRandomItems(qualitySamples, 3),
-    suggestions: getRandomItems(suggestionSamples, 3),
-    variables: getRandomItems(variableSamples, 2)
+// 智能分析-ai
+const AIAnalysisFn = async () => {
+  analysisReport.value = null;
+  const params = {
+    inputs: {
+      prompt: props.promptInput
+    },
+    response_mode: "blocking",
+    user: `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
+    extend: {
+      agentCode: "2promptgongzuotaizhinengfenxi",
+    },
   };
-  // 刷新分析后，通知父组件更新内容快照
-  emit('analysis-started');
-};
 
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sync/botSyncWorkflows`;
+
+  axios.request({
+    url: url,
+    method: "POST",
+    data: params,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authStore.token || ""}`,
+    },
+  }).then((response) => {
+    const resData = response.data.data?.outputs?.result || null;
+    const resultData = JSON.parse(resData || '{}');
+    console.log("AI智能分析：", resultData);
+    
+    analysisReport.value = resultData
+    // 刷新分析后，通知父组件更新内容快照
+    emit('analysis-started');
+
+  }).catch((error) => {
+    console.error("AI智能分析错误：", error);
+    ElMessage.error("AI智能分析异常，请稍后重试");
+  });
+};
+// 重新生成分析
+const regenerateAnalysis = () => {
+  if(props.promptInput.trim() === ''){
+    ElMessage.warning("提示词内容为空，无法进行分析");
+    return;
+  }
+  AIAnalysisFn();
+};
+// 开始分析
 const handleStartAnalysis = () => {
-  regenerateAnalysis();
+  if(props.promptInput.trim() === ''){
+    ElMessage.warning("提示词内容为空，无法进行分析");
+    return;
+  }
+  AIAnalysisFn();
   hasAnalyzed.value = true;
   // 通知父组件分析已开始
   emit('analysis-started');
 };
 
 // 测试工具相关
+const curModel = ref([]); // 当前选择的模型
+const curModelReply = ref([]); // 当前模型回答列表
+
+
+// 模型对话调用
+const promptFn = async (model, str, promptRef, loadingRef) => {
+  const params = {
+    "extend": {
+      "agentCode": "promp-zpzl-sx-chat"
+    },
+    "conversation_id": "",
+    "inputs": {
+      "model": model,
+    },
+    "query": str,
+    "user": `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
+    "response_mode": "streaming",
+  };
+
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sse/botSSEChatMessages`;
+  // 重置目标 refs（清空内容并标记 loading）
+  if (promptRef && typeof promptRef === 'object' && 'value' in promptRef) promptRef.value = '';
+  if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = true;
+
+  try {
+    await fetchSSE(
+      url,
+      {
+        ...params,
+        onStart: () => {
+          console.log('started', params.inputs?.model);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = true; } catch (e) {}
+        },
+        onMessage: (msg) => {
+          if(msg?.event === "message_end"){
+            promptRef.value = {
+              total_price: msg?.metadata.usage.total_price,//预估成本
+              total_tokens: msg?.metadata.usage.total_tokens,//token消耗
+              latency: msg?.metadata.usage.latency,//响应时间
+              currency: msg?.metadata.usage.currency,//货币单位
+            }
+          }
+        },
+        onFinish: () => {
+          console.log('finished', params.inputs?.model);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false; } catch (e) {}
+        },
+        onError: (e) => {
+          console.error('fetchSSE error', e);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false; } catch (err) {}
+        },
+      },
+    );
+  } catch (e) {
+    console.error(e);
+    if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
+  }
+}
+// 获取模型回答
+const getModelReply = async (modelValues) => {
+  // 为每个 model 创建并发任务，等待所有 promptFn 完成后再返回
+  const tasks = modelValues.map(async (model) => {
+    const existing = curModelReply.value.find((item) => item.model === model);
+    if (existing) return;
+
+    const modelReplyObj = {
+      model: model,
+      aiReply: ref(''),
+      aiReplyLoading: ref(true),
+    };
+    curModelReply.value.push(modelReplyObj);
+    // 确保DOM更新，以便显示骨架/加载
+    await nextTick();
+
+    // 同时触发参考答案和我的修正回答，请求并行执行
+    await Promise.all([
+      promptFn(
+        model,
+        props.promptInput,
+        modelReplyObj.aiReply,
+        modelReplyObj.aiReplyLoading
+      )
+    ]);
+  });
+
+  await Promise.all(tasks);
+  return curModelReply.value;
+};
+watch(
+  () => curModel.value,
+  async (newVal) => {
+    console.log("当前选择的模型：", newVal);
+    curModelReply.value = [];
+    if (!newVal || newVal.length === 0) {
+      return;
+    }
+    if(props.promptInput.trim() === ''){
+      ElMessage.warning("提示词内容为空，无法进行测试");
+      return;
+    }
+    // 模型变更时获取对应回答，等待完成后保存结果
+    try {
+      await getModelReply(newVal);
+      // await saveModelReplies();
+    } catch (e) {
+      console.error('getModelReply/saveModelReplies error', e);
+    }
+  }
+);
+
+
 const testModels = [
   { value: 'gpt-4', label: 'GPT-4', description: 'OpenAI GPT-4', badge: 'GPT' },
   { value: 'gpt-5', label: 'GPT-5', description: 'OpenAI GPT-5', badge: 'GPT' },
@@ -504,6 +602,7 @@ const getQualityLevel = (score) => {
   flex-direction: column;
   gap: 20px;
   padding-top: 12px;
+  min-height: 300px;
 }
 
 .analysis-section {
@@ -578,7 +677,6 @@ const getQualityLevel = (score) => {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  margin-left: 4px;
 }
 
 .score-high {
@@ -759,6 +857,10 @@ const getQualityLevel = (score) => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.model-cell img {
+  height: 20px;
 }
 
 .model-badge {

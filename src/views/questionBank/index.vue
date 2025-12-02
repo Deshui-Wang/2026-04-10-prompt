@@ -69,10 +69,11 @@
     <section v-else class="asset-table">
       <div class="table-header">
         <span>试题标题</span>
-        <span>试题内容</span>
+        <span>题目内容</span>
         <span>类型</span>
         <span>难度等级</span>
-        <span>试题描述</span>
+        <span>提示词答案</span>
+        <span>题目描述</span>
         <span>操作</span>
       </div>
       <div v-for="asset in qstList" :key="asset.id" class="table-row">
@@ -80,6 +81,7 @@
         <span>{{ asset.questionContent }}</span>
         <span>{{ filterFields(asset.classification, 'classification') }}</span>
         <span>{{ filterFields(asset.difficulty, 'difficulty') }}</span>
+        <span>{{ asset.prompts }}</span>
         <span>{{ asset.description }}</span>
         <span>
           <el-button type="text" @click="handleEdit(asset)">编辑</el-button>
@@ -105,19 +107,6 @@
               <el-option label="对话" :value="2" />
             </el-select>
           </el-form-item>
-          <el-form-item label="题目标题" prop="questionTitle">
-            <el-input v-model="newQuestion.questionTitle" placeholder="请输入题目标题" maxlength="50" show-word-limit />
-          </el-form-item>
-          <el-form-item label="题目内容" prop="questionContent">
-            <el-input
-              type="textarea"
-              v-model="newQuestion.questionContent"
-              placeholder="请输入题目内容"
-              :rows="4"
-              maxlength="500"
-              show-word-limit
-            />
-          </el-form-item>
           <el-form-item label="难度" prop="difficulty">
             <el-select v-model="newQuestion.difficulty" placeholder="请选择难度">
               <el-option label="简单" :value="1" />
@@ -125,13 +114,36 @@
               <el-option label="困难" :value="3" />
             </el-select>
           </el-form-item>
-          <el-form-item label="描述">
+          <el-form-item label="题目标题" prop="questionTitle">
+            <el-input v-model="newQuestion.questionTitle" placeholder="请输入题目标题" maxlength="50" show-word-limit />
+          </el-form-item>
+          <el-form-item label="题目描述">
             <el-input
               type="textarea"
               v-model="newQuestion.description"
               placeholder="请输入题目描述"
               :rows="3"
               maxlength="200"
+              show-word-limit
+            />
+          </el-form-item>
+          <el-form-item label="题目内容" prop="questionContent">
+            <el-input
+              type="textarea"
+              v-model="newQuestion.questionContent"
+              placeholder="请输入题目内容"
+              :rows="8"
+              maxlength="500"
+              show-word-limit
+            />
+          </el-form-item>
+          <el-form-item label="提示词答案" prop="prompts">
+            <el-input
+              type="textarea"
+              v-model="newQuestion.prompts"
+              placeholder="请输入提示词答案"
+              :rows="8"
+              maxlength="500"
               show-word-limit
             />
           </el-form-item>
@@ -152,6 +164,7 @@ import { computed, ref, onMounted } from 'vue';
 import { Plus, Grid, List, Search, MoreFilled, View, Download, StarFilled } from '@element-plus/icons-vue';
 import { qstApi } from '@/api';
 import { ElMessage } from 'element-plus';
+import { formatDisplayTime, filterFields } from '@/utils/common';
 
 const viewMode = ref('list');
 const searchKeyword = ref('');
@@ -162,12 +175,14 @@ const newQuestion = ref({
   questionContent: '',
   difficulty: 1,
   description: '',
+  prompts: '',
 });
 const rules = {
   classification: [{ required: true, message: '请选择类型', trigger: 'change' }],
   questionTitle: [{ required: true, message: '请输入题目标题', trigger: 'blur' }],
   questionContent: [{ required: true, message: '请输入题目内容', trigger: 'blur' }],
   difficulty: [{ required: true, message: '请选择难度', trigger: 'change' }],
+  prompts: [{ required: true, message: '请输入提示词答案', trigger: 'blur' }],
 };
 const createFormRef = ref(null);
 const qstList = ref([]);
@@ -210,6 +225,7 @@ const submitCreate = () => {
         questionContent: '',
         difficulty: 1,
         description: '',
+        prompts: '',
       };
       getList();
     }
@@ -225,23 +241,8 @@ const cancelCreate = () => {
     questionContent: '',
     difficulty: 1,
     description: '',
+    prompts: '',
   };
-};
-// 过滤字段显示
-const filterFields = (val, field) => {
-  const mapping = {
-    classification: {
-      0: '文本',
-      1: '视觉',
-      2: '对话',
-    },
-    difficulty: {
-      1: '简单',
-      2: '中等',
-      3: '困难',
-    },
-  };
-  return mapping[field][val] || '未知';
 };
 // 编辑
 const handleEdit = (asset) => {
@@ -251,25 +252,22 @@ const handleEdit = (asset) => {
     questionContent: asset.questionContent,
     difficulty: asset.difficulty,
     description: asset.description,
+    prompts: asset.prompts,
     id: asset.id,
   };
   createVisible.value = true;
 };
 // 删除
 const handleDel = async (asset) => {
-  const res = await qstApi.aiPromptQuestionDel([asset.id]);
+  const res = await qstApi.aiPromptQuestionDel({
+    id: asset.id
+  });
   if (res.code != 0) {
     ElMessage.error(res.msg || '删除试题失败');
     return;
   }
   ElMessage.success('试题删除成功');
   getList();
-};
-
-// 格式化显示时间
-const formatDisplayTime = (date) => {
-  const target = typeof date === "string" ? new Date(date) : date;
-  return target.toLocaleString();
 };
 
 onMounted(async () => {
@@ -558,7 +556,7 @@ onMounted(async () => {
 .table-header,
 .table-row {
   display: grid;
-  grid-template-columns: 1fr 2fr 0.5fr 0.5fr 1fr 0.5fr;
+  grid-template-columns: 1fr 2fr 0.5fr 0.5fr 1fr 1.5fr 0.5fr;
   gap: 12px;
   align-items: center;
 }
@@ -575,6 +573,13 @@ onMounted(async () => {
   padding: 14px 0;
   border-top: 1px solid #eff2fb;
   color: #1f2a44;
+}
+
+.table-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 8px;
 }
 
 .row-title {

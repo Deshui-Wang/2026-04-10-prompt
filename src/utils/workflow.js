@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { useAuthStore } from "@/stores/auth";
 
@@ -91,4 +92,21 @@ export const fetchSSE = async (url, params = {}, btnLoading) => {
       if (btnLoading) btnLoading.value = false;
     },
   };
+};
+
+/**
+ * 在 Markdown 渲染完成后滚动对比区到底部（使用两次 nextTick 更稳健）
+ */
+export const scrollComparisonToBottom = async () => {
+  try {
+    await nextTick();
+    await nextTick();
+    // 尝试滚动所有对比区域，确保最新内容可见
+    const els = document.querySelectorAll('.markdownEditor_wrap');
+    els.forEach((el) => {
+      try { el.scrollTop = el.scrollHeight; } catch (e) {}
+    });
+  } catch (e) {
+    // noop
+  }
 };

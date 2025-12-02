@@ -8,7 +8,16 @@
             输入 Prompt
             <span @click="handleReset">重置</span>
           </h3>
-          <el-input v-model="promptModel" type="textarea" :rows="10" placeholder="在此输入你的提示词..." class="prompt-textarea" :disabled="isBusy" />
+          <el-input
+            v-model="promptModel"
+            type="textarea"
+            :rows="10"
+            placeholder="在此输入你的提示词..."
+            class="prompt-textarea"
+            maxlength="500"
+            show-word-limit
+            :disabled="AnswersVisible || modelAnswersPrompt!=''"
+          />
         </div>
         <div class="_right" v-if="optimizeVisible">
           <h3 class="task-title">AI 优化建议</h3>
@@ -18,7 +27,10 @@
       <!-- running -->
       <div class="running_btn">
         <el-button text class="optimize-trigger" @click="handleOptimize" :disabled="!promptModel || !optimizeFinished">✨ 优化你的 Prompt</el-button>
-        <el-button type="primary" @click="handleSend" class="submit-button" size="large" :disabled="!promptModel || !optimizeFinished">运行</el-button>
+        <div class="running_btn_right">
+          <model-select v-model="curModel"/>
+          <el-button type="primary" @click="handleSend" class="submit-button" size="large" :disabled="!promptModel || !optimizeFinished">运行</el-button>
+        </div>
       </div>
       <!-- chat -->
       <div class="chat_wrap" v-if="AnswersVisible">
@@ -40,24 +52,26 @@ import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
 import { ElMessageBox } from 'element-plus';
 
 import markdownEditorWrap from '@/components/markdown/markdownEditorWarp.vue';
-import { fetchSSE } from '@/utils/workflow';
+import modelSelect from "../components/modelSelect.vue";
+
+import { fetchSSE, scrollComparisonToBottom } from '@/utils/workflow';
 import { useAuthStore } from '@/stores/auth';
 const authStore = useAuthStore();
 
 const props = defineProps({
   promptInput: { type: String, default: '' },
-  curModel: { type: String,  default: '' },
+  historyData: { type: Object, default: null },
 });
 
 const emit = defineEmits([
   'update:promptInput',
-  'generate-back'
 ]);
+
+const curModel = ref("qwen-max-latest");// 当前选择模型
 
 // 1-prompt-工作台-开始优化 1promptgongzuotaikaishiyouhua
 // 2-prompt-工作台-智能分析 2promptgongzuotaizhinengfenxi
 // 3-prompt-提示词训练-提交评分 3prompttishicixunliantijiaopingfen
-
 
 const optimizePrompts = ref(''); // 优化后的提示词
 const optimizeVisible = ref(false); // 是否显示优化建议区域
@@ -98,7 +112,7 @@ const optimizeFn = async (str) => {
       prompt: props.promptInput,
     },
     response_mode: 'streaming',
-    user: authStore.userInfo?.userId || '',
+    user: `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
     extend: {
       agentCode: '1promptgongzuotaikaishiyouhua',
     },
@@ -172,7 +186,7 @@ const promptFn = async (str, promptRef, loadingRef) => {
     "conversation_id": "",
     "inputs": {
       // "internet": "false",
-      "model": props.curModel,
+      "model": curModel.value,
       // "file": "",
       // "note": "",
       // "kb_id": "",
@@ -241,144 +255,42 @@ const handleReset = () => {
 
 };
 
+watch(() => props.historyData, (newVal) => {
+  if (newVal) {
+    console.log("收到历史版本数据：", newVal);
+    if (newVal.promptOptimize && newVal.promptOptimize != '') {
+      optimizePrompts.value = newVal.promptOptimize;
+      optimizeVisible.value = true;
+    }else{
+      optimizePrompts.value = '';
+      optimizeVisible.value = false;
+    }
 
-
-const modelSearchKeyword = ref('');
-const modelPopoverVisible = ref(false);
-
-// optimize / processing / typing internal
-const showOptimizeArea = ref(false);
-const optimizeInput = ref('');
-const isProcessing = ref(false);
-const isTyping = ref(false);
-const typedContent = ref('');
-const typingTimer = ref(null);
-const processingTimer = ref(null);
-const showGenerateSection = ref(false);
-const runOptimizationNote = ref('');
-const runSeed = ref(0);
-const currentAction = ref(null);
-
-const canOptimize = computed(() => !!optimizeInput.value.trim() && !!(props.promptInput || '').trim());
-const isBusy = computed(() => isProcessing.value || isTyping.value);
-const showComparison = computed(() => isTyping.value || !!typedContent.value.trim());
-
-const processingMessage = computed(() => '正在为你生成智能提示词');
-
-const escapeHtml = (str = '') =>
-  str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
-
-
-
-const cleanupOptimizeTimers = () => {
-  if (typingTimer.value) {
-    clearInterval(typingTimer.value);
-    typingTimer.value = null;
+    const promptReply = JSON.parse(newVal.promptReply || '{}');
+    modelAnswersPrompt.value = promptReply.modelAnswersPrompt || '';
+    modelAnswersAIPrompt.value = promptReply.modelAnswersAIPrompt || '';
+    curModel.value = promptReply.curModel || 'qwen-max-latest';
+    if (modelAnswersPrompt.value) {
+      AnswersVisible.value = true;
+    }else{
+      AnswersVisible.value = false;
+    }
   }
-  if (processingTimer.value) {
-    clearTimeout(processingTimer.value);
-    processingTimer.value = null;
-  }
-};
-
-const resetOptimizeState = () => {
-  cleanupOptimizeTimers();
-  isProcessing.value = false;
-  isTyping.value = false;
-  typedContent.value = '';
-};
-
-// 在 Markdown 渲染完成后滚动对比区到底部（使用两次 nextTick 更稳健）
-const scrollComparisonToBottom = async () => {
-  try {
-    await nextTick();
-    await nextTick();
-    // try to scroll all comparison bodies in case multiple exist
-    const els = document.querySelectorAll('.markdownEditor_wrap');
-    els.forEach((el) => {
-      try { el.scrollTop = el.scrollHeight; } catch (e) {}
-    });
-  } catch (e) {
-    // noop
-  }
-};
-
-const runTypewriter = (content) => {
-  if (!content) return;
-  resetOptimizeState();
-  isProcessing.value = true;
-  processingTimer.value = setTimeout(() => {
-    isProcessing.value = false;
-    isTyping.value = true;
-    let index = 0;
-    typedContent.value = '';
-    typingTimer.value = setInterval(() => {
-      typedContent.value += content[index] || '';
-      index += 1;
-      if (index >= content.length) {
-        cleanupOptimizeTimers();
-        isTyping.value = false;
-      }
-    }, 16);
-  }, 700);
-};
-
-onBeforeUnmount(() => {
-  cleanupOptimizeTimers();
-});
-
-// build optimized prompt (simple local version)
-const buildOptimizedPrompt = (source, optimizationNote = '') => {
-  const normalizedSource = (source && source.trim()) || '请结合业务背景，生成一个结构化且可执行的高质量提示词。';
-  const sections = [
-    `🤖 当前模型：${selectedModel.value.label}`,
-    selectedModel.value.promptHint || '',
-    '🎯 原始提示词',
-    normalizedSource,
-    '✨ 优化方向',
-    optimizationNote.trim() || '从角色、输入、步骤与输出格式四个维度，自动进行结构化强化。'
-  ];
-  sections.push('📋 建议结构', '1. 角色与目标：交代身份、目标与使用背景；', '2. 关键输入：列出必须引用的数据与约束；', '3. 执行步骤：分点说明思考或生成顺序；', '4. 输出规范：定义格式、语言与字数。');
-  return sections.filter(Boolean).join('\n\n');
-};
-
-
-
-const handleModelChange = (val) => {
-  modelPopoverVisible.value = false;
-};
-
-const startOptimize = () => {
-  if (!optimizeInput.value.trim() || !props.promptInput.trim()) return;
-  const content = buildOptimizedPrompt(props.promptInput, optimizeInput.value.trim());
-  runTypewriter(content);
-  showOptimizeArea.value = false;
-  runOptimizationNote.value = optimizeInput.value.trim();
-  runSeed.value += 1;
-  showGenerateSection.value = true;
-};
-
-const cancelOptimize = () => {
-  showOptimizeArea.value = false;
-  optimizeInput.value = '';
-  resetOptimizeState();
-};
-
-
-const generateBack = () => {
-  emit('generate-back');
-};
+}, { immediate: true });
 
 const promptModel = computed({
   get: () => props.promptInput,
   set: (v) => emit('update:promptInput', v)
 });
 
-const optimizeInputModel = computed({
-  get: () => optimizeInput.value,
-  set: (v) => (optimizeInput.value = v)
+// 向父组件暴露用于提交的运行/优化结果
+defineExpose({
+  optimizePrompts,
+  modelAnswersPrompt,
+  modelAnswersAIPrompt,
+  curModel,
 });
+
 </script>
 
 <style scoped lang="scss">
@@ -422,9 +334,15 @@ const optimizeInputModel = computed({
 
   .running_btn{
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     gap: 16px;
+  }
+
+  .running_btn_right {
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
 
   .chat_wrap{

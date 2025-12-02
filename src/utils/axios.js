@@ -101,6 +101,7 @@ axios.interceptors.response.use(
             grouping: true,
             message: "登录已过期，请重新登录",
           });
+          break;
         case 403:
           ElMessage.error({ showClose: true, message: "拒绝访问(403)" });
           break;

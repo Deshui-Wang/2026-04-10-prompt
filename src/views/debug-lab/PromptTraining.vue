@@ -12,13 +12,10 @@
         <div class="metrics-summary">
           <div class="metric-card">
             <p>平均分</p>
-            <strong>{{ metrics.avgScore }}</strong>
+            <strong>{{ avgScore }}</strong>
           </div>
         </div>
-        <el-button type="primary" class="record-link" @click="viewTrainingRecords"
-          >训练记录</el-button
-        >
-        <el-button type="primary">存入提示库</el-button>
+        <el-button type="primary" @click="viewTrainingRecords">训练记录</el-button>
       </div>
     </div>
 
@@ -31,70 +28,81 @@
           </div>
         </div>
 
-        <div class="challenge-details">
+        <div class="challenge-details" v-if="curQstData">
           <div class="challenge-header-top">
-            <p class="challenge-title">{{ currentChallenge.title }}</p>
+            <p class="challenge-title" :title="curQstData.questionTitle">
+              {{ curQstData.questionTitle }}
+            </p>
             <el-button
               size="small"
               type="primary"
               class="change-challenge-btn"
-              @click="handleChangeChallenge"
+              @click="getQst"
               >换一题</el-button
             >
           </div>
           <div class="challenge-tags">
-            <el-tag :type="currentChallenge.difficultyTag" effect="plain">{{ currentChallenge.difficulty }}</el-tag>
-            <el-tag effect="plain">{{ currentModality }}</el-tag>
-            <el-tag size="small" type="info" effect="plain">{{ currentChallenge.mode }}</el-tag>
+            <el-tag effect="plain">{{ filterFields(curQstData.difficulty, "difficulty") }}</el-tag>
+            <el-tag effect="plain">{{ filterFields(curQstData.classification, "classification") }}</el-tag>
           </div>
-          <p class="challenge-description">{{ currentLearningFocus }}</p>
+          <div class="challenge-description" v-if="curQstData.description">
+            <div class="prompt-label">题目描述</div>
+            <div class="prompt-content" :title="curQstData.description">
+              {{ curQstData.description }}
+            </div>
+          </div>
           <div class="challenge-prompt">
-            <div class="prompt-label">题目提示词</div>
-            <p>{{ currentPrompt }}</p>
+            <div class="prompt-label">题目内容</div>
+            <div class="prompt-content">{{ curQstData.questionContent }}</div>
           </div>
         </div>
-
       </section>
 
-      <section class="panel draft-panel">
+      <section class="panel draft-panel" v-loading="submitLoading">
         <div class="panel-header">
           <div>
             <p class="panel-caption">我的修正</p>
             <h3>重新编写提示词</h3>
           </div>
           <el-tag type="success" effect="plain">允许多次提交</el-tag>
+          <div @click="handleReset" class="reset_btn" v-if="aiResult">重置</div>
         </div>
 
         <div class="issue-tags-section">
-          <p class="panel-caption">问题标签</p>
+          <p class="panel-caption">
+            <span class="require_icon">*</span> 问题标签
+          </p>
           <div class="issue-tags">
-            <div
-              v-for="tag in issueTags"
-              :key="tag.label"
-              class="issue-tag-item"
+            <el-checkbox-group
+              v-model="selectedTags"
+              @change="handleTagGroupChange"
+              :disabled="!!aiResult?.id"
             >
-              <div class="issue-tag-header">
-                <el-checkbox
-                  v-model="selectedTags"
-                  :label="tag.label"
-                  @change="handleTagCheckChange(tag.label)"
-                >
-                  <span class="tag-label">{{ tag.label }}</span>
-                </el-checkbox>
-              </div>
               <div
-                v-if="selectedTags.includes(tag.label)"
-                class="issue-tag-input-wrapper"
+                v-for="tag in issueTags"
+                :key="tag.label"
+                class="issue-tag-item"
               >
-                <el-input
-                  v-model="tagNotes[tag.label]"
-                  type="textarea"
-                  :rows="2"
-                  :placeholder="`请输入${tag.label}相关的问题描述`"
-                  class="issue-tag-input"
-                />
+                <div class="issue-tag-header">
+                  <el-checkbox :label="tag.label">
+                    <span class="tag-label">{{ tag.label }}</span>
+                  </el-checkbox>
+                </div>
+                <div
+                  v-if="selectedTags.includes(tag.label)"
+                  class="issue-tag-input-wrapper"
+                >
+                  <el-input
+                    v-model="tagNotes[tag.label]"
+                    type="textarea"
+                    :rows="2"
+                    :placeholder="`请输入${tag.label}相关的问题描述`"
+                    class="issue-tag-input"
+                    :disabled="!!aiResult?.id"
+                  />
+                </div>
               </div>
-            </div>
+            </el-checkbox-group>
           </div>
           <p class="tag-tip">勾选标签后输入具体问题，作为评估依据。</p>
         </div>
@@ -105,6 +113,9 @@
           :rows="10"
           placeholder="在这里编写你修正后的提示词..."
           class="prompt-editor"
+          maxlength="500"
+          show-word-limit
+          :disabled="!!aiResult?.id"
         />
 
         <div class="submit-actions">
@@ -113,7 +124,7 @@
             type="primary"
             size="large"
             class="submit-btn"
-            :disabled="!canSubmit"
+            :disabled="!!aiResult?.id || !canSubmit"
             @click="handleSubmit"
             >提交评分</el-button
           >
@@ -123,31 +134,33 @@
       <section class="panel evaluation-panel">
         <div v-if="aiResult" class="score-card">
           <div class="score-result">
-            <div class="score-value">{{ aiResult.score }}</div>
-            <div>
-              <div class="score-heading">
-                <p class="panel-caption">AI评分</p>
-                <div class="score-tabs">
-                  <button
-                    type="button"
-                    class="score-tab"
-                    :class="{ active: activeScoreTab === 'score' }"
-                    @click="activeScoreTab = 'score'"
-                  >
-                    AI评分
-                  </button>
-                  <button
-                    type="button"
-                    class="score-tab"
-                    :class="{ active: activeScoreTab === 'response' }"
-                    @click="activeScoreTab = 'response'"
-                  >
-                    生成回答
-                  </button>
-                </div>
+            <div class="score-heading">
+              <div class="panel-caption">AI评分</div>
+              <div class="score-tabs">
+                <button
+                  type="button"
+                  class="score-tab"
+                  :class="{ active: activeScoreTab === 'score' }"
+                  @click="activeScoreTab = 'score'"
+                >
+                  AI评分
+                </button>
+                <button
+                  type="button"
+                  class="score-tab"
+                  :class="{ active: activeScoreTab === 'response' }"
+                  @click="activeScoreTab = 'response'"
+                >
+                  生成回答
+                </button>
               </div>
-              <h3>{{ aiResult.comment }}</h3>
-              <p class="score-detail">{{ aiResult.feedback }}</p>
+            </div>
+            <div class="score_wrap">
+              <div class="score-value">{{ aiResult.score }}</div>
+              <div class="score-info">
+                <h3>{{ aiResult.scoreLevel }}</h3>
+                <p class="score-detail">{{ aiResult.scoreDesc }}</p>
+              </div>
             </div>
           </div>
 
@@ -158,10 +171,7 @@
                   <span>优化提示</span>
                   <el-tag size="small" type="info">行动建议</el-tag>
                 </div>
-                <p>{{ aiResult.optimization.description }}</p>
-                <ul>
-                  <li v-for="point in aiResult.optimization.points" :key="point">{{ point }}</li>
-                </ul>
+                <p>{{ aiResult.optimizationDesc }}</p>
               </div>
               <div class="insight-block">
                 <div class="insight-title">
@@ -188,62 +198,25 @@
           </template>
 
           <div v-else>
-            <div class="model-selector-wrapper">
-              <p class="panel-caption">生成模型</p>
-              <el-dropdown trigger="click" class="model-selector-dropdown">
-                <div class="model-selector">
-                  <div class="model-avatar">{{ selectedModelsMeta[0]?.badge || 'DS' }}</div>
-                  <div class="model-info">
-                    <p class="model-name">
-                      <template v-if="selectedModelsMeta.length === 0">请选择模型</template>
-                      <template v-else-if="selectedModelsMeta.length === 1">{{ selectedModelsMeta[0].label }}</template>
-                      <template v-else>{{ selectedModelsMeta[0].label }} 等 {{ selectedModelsMeta.length }} 个模型</template>
-                    </p>
-                    <p class="model-subtitle">
-                      <template v-if="selectedModelsMeta.length === 0">点击选择模型</template>
-                      <template v-else>{{ selectedModelsMeta[0].description }}</template>
-                    </p>
-                  </div>
-                  <el-icon class="model-caret">
-                    <CaretBottom />
-                  </el-icon>
-                </div>
-                <template #dropdown>
-                  <el-dropdown-menu class="model-dropdown">
-                    <el-dropdown-item
-                      v-for="model in modelOptions"
-                      :key="model.value"
-                      :class="{ 'is-active': selectedModels.includes(model.value) }"
-                      @click="toggleModelSelection(model.value)"
-                    >
-                      <div class="model-option">
-                        <div class="model-option-avatar">{{ model.badge }}</div>
-                        <div>
-                          <p class="model-option-name">{{ model.label }}</p>
-                          <p class="model-option-desc">{{ model.description }}</p>
-                        </div>
-                      </div>
-                      <el-icon v-if="selectedModels.includes(model.value)" class="model-check-icon">
-                        <Check />
-                      </el-icon>
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
+            <div class="model-selector-wrapper" v-if="!aiResult.promptReply && curModelReply.length === 0">
+              <model-select v-model="curModel" multiple :limit="2" :width="`100%`" />
             </div>
 
             <div class="response-panel">
-              <div v-if="selectedModels.length === 0" class="no-model-selected">
+              <div v-if="curModel.length === 0" class="no-model-selected">
                 <p>请先选择至少一个模型</p>
               </div>
               <div
-                v-for="modelValue in selectedModels"
-                :key="modelValue"
+                v-for="modelValue in curModelReply"
+                :key="modelValue.model"
                 class="model-response-group"
               >
                 <div class="model-group-header">
                   <div class="model-group-info">
-                    <p class="model-group-name">{{ modelOptions.find(m => m.value === modelValue)?.label || '' }}</p>
+                    <img :src="iconMap[modelValue.model]" alt="">
+                    <p class="model-group-name">
+                      {{ modelValue.model }}
+                    </p>
                   </div>
                 </div>
                 <div class="response-block">
@@ -251,14 +224,22 @@
                     <span>参考答案 · 回答</span>
                     <el-tag size="small" type="success">参考</el-tag>
                   </div>
-                  <p>{{ aiResult ? modelizeText(aiResult.referenceResponse, 'reference', modelValue) : '' }}</p>
+                  <div class="model_reply">
+                    <div class="reply-content" :key="modelValue.aiReply" v-loading="modelValue.aiReplyLoading">
+                      <markdown-editor-wrap :content="modelValue.aiReply" :loading="modelValue.aiReplyLoading" />
+                    </div>
+                  </div>
                 </div>
                 <div class="response-block">
                   <div class="response-title">
                     <span>我的修正 · 回答</span>
                     <el-tag size="small" type="primary">我的</el-tag>
                   </div>
-                  <p>{{ aiResult ? modelizeText(aiResult.userResponse, 'user', modelValue) : '' }}</p>
+                  <div class="model_reply">
+                    <div class="reply-content" :key="modelValue.myReply" v-loading="modelValue.myReplyLoading">
+                      <markdown-editor-wrap :content="modelValue.myReply" :loading="modelValue.myReplyLoading" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -278,10 +259,10 @@
             <p>请先选择题目标签并提交修正</p>
           </div>
         </div>
-
       </section>
     </div>
 
+    <!-- 训练记录 -->
     <el-dialog
       v-model="showRecordsDialog"
       width="520px"
@@ -292,22 +273,28 @@
       <template #header>
         <div class="history-header">
           <div>
-            <p class="panel-caption">我的记录</p>
-            <h3>最近 7 天</h3>
+            <h3>我的训练记录</h3>
           </div>
-          <span class="history-count">{{ records.length }} 次</span>
+          <span class="history-count">{{ recordsList.length }} 次</span>
         </div>
       </template>
 
       <div class="record-list">
-        <div v-for="record in records" :key="record.time" class="record-item">
-          <div class="record-score">{{ record.score }}分</div>
+        <div
+          v-for="record in recordsList"
+          :key="record.createTime"
+          class="record-item"
+          @click="handleScoreClick(record)"
+        >
+          <div class="record-score">{{ record.promptScore }}分</div>
           <div class="record-detail">
-            <p>{{ record.title }}</p>
-            <el-tag size="small" :type="record.tagType">{{ record.tag }}</el-tag>
+            <p>{{ record.promptTitle }}</p>
           </div>
-          <span class="record-time">{{ record.time }}</span>
+          <span class="record-time">{{ formatDisplayTime(record.createTime) }}</span>
         </div>
+      </div>
+      <div v-if="recordsList.length === 0" class="no-records">
+        <p>暂无训练记录，快去提交你的第一次评分吧！</p>
       </div>
 
       <template #footer>
@@ -318,349 +305,474 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted } from 'vue';
-import { DocumentAdd, CaretBottom, Check } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { qstApi } from '@/api';
+import { computed, ref, watch, onMounted, nextTick } from "vue";
+import { DocumentAdd, CaretBottom, Check } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { qstApi } from "@/api";
+import { formatDisplayTime, filterFields } from "@/utils/common";
+import { fetchSSE, scrollComparisonToBottom } from '@/utils/workflow';
+import axios from "axios";
+import markdownEditorWrap from '@/components/markdown/markdownEditorWarp.vue';
+import modelSelect from "@/views/workshop/components/modelSelect.vue";
+import { iconMap, metaMap } from '@/constants/model';
 
-const curQstData = ref(null);
+import { useAuthStore } from "@/stores/auth";
+const authStore = useAuthStore();
+
+const curQstData = ref(null); // 当前题目数据
+const avgScore = ref(0); // 平均分
+const recordsList = ref([]); // 训练记录列表
+
+const tagOptions = ["明确性", "约束性", "引导性"];
+const issueTags = computed(() => tagOptions.map((label) => ({ label })));
+const selectedTags = ref([]); // 选择的问题标签
+const tagNotes = ref({}); // 标签对应的问题描述
+const userPrompt = ref(""); // 用户编写的提示词
+const canSubmit = computed(
+  () => selectedTags.value.length > 0 && userPrompt.value.trim().length > 0
+);
+const submitLoading = ref(false); // 提交加载状态
+const aiResult = ref(null); // AI评分结果
+const scoreRange = [
+  { min: 91, max: 100, label: "优秀", description: "结构完整且逻辑清晰，准确描述场景，量化核心落地指标，任务目标与项目强关联。" },
+  { min: 81, max: 90, label: "良好", description: "结构较完整，导语提及场景但不够具体，部分指标量化但落地性待加强。" },
+  { min: 71, max: 80, label: "中等", description: "结构基本完整，但场景描述模糊，指标未量化，任务目标较抽象（如仅提及“提升效果”但无具体数据支撑）。" },
+  { min: 61, max: 70, label: "及格", description: "结构不完整（缺少导语或场景描述），指标未量化，但核心任务可识别。" },
+  { min: 51, max: 60, label: "勉强及格", description: "结构残缺，场景和指标均未明确，任务目标不清晰，需大幅修改。" },
+  { min: 41, max: 50, label: "不及格", description: "仅包含碎片化内容，无明确结构、场景或指标，任务无法落地。" },
+  { min: 31, max: 40, label: "严重不足", description: "内容与提示词工程无关，或仅提及概念但无实际应用方案。" },
+  { min: 21, max: 30, label: "需重做", description: "核心要素缺失，逻辑混乱，无法评估。" },
+  { min: 11, max: 20, label: "未完成", description: "仅提交部分内容，或抄袭且未理解。" },
+  { min: 0, max: 10, label: "无评分", description: "未提交任务，或提交空白内容。" },
+];
+const activeScoreTab = ref("score"); // 当前评分标签页
+const showRecordsDialog = ref(false); // 训练记录弹窗显示状态
+
+const curModel = ref([]); // 当前选择的模型
+const curModelReply = ref([]); // 当前模型回答列表
+
+
 // 获取随机题目
 const getQst = async () => {
   const res = await qstApi.getRandomQuestion();
   curQstData.value = res.data;
+  await getList();
 };
-onMounted(() => {
-  getQst();
+const getQstById = async (id) => {
+  const res = await qstApi.aiPromptQuestionById(id);
+  curQstData.value = res.data;
+  await getList();
+};
+// 获取平均分
+const getAvgScore = async () => {
+  const res = await qstApi.aiPromptTrainGetAvgScore({
+    questionId: curQstData.value?.id || "",
+  });
+  avgScore.value = res.data || 0;
+};
+// 获取训练列表
+const getList = async () => {
+  const res = await qstApi.aiPromptTrainPromptTrainList({
+    questionId: curQstData.value?.id || "",
+  });
+  recordsList.value = res.data || [];
+  if (recordsList.value.length > 0) {
+    await getAvgScore();
+  }
+};
+// 用于 el-checkbox-group 的统一变更处理（newVal 为当前勾选数组）
+const handleTagGroupChange = (newVal) => {
+  const newNotes = { ...tagNotes.value };
+  // 为新勾选的标签初始化空字符串（若不存在）
+  (newVal || []).forEach((label) => {
+    if (newNotes[label] === undefined) newNotes[label] = "";
+  });
+  // 删除已取消勾选且内容为空的 note
+  Object.keys(newNotes).forEach((key) => {
+    if (
+      !(newVal || []).includes(key) &&
+      (!newNotes[key] || !newNotes[key].trim())
+    ) {
+      delete newNotes[key];
+    }
+  });
+  tagNotes.value = newNotes;
+};
+// 额外的 watcher：监听 selectedTags 以防其他逻辑直接修改数组
+watch(selectedTags, (newList) => {
+  const newNotes = { ...tagNotes.value };
+  (newList || []).forEach((label) => {
+    if (newNotes[label] === undefined) newNotes[label] = "";
+  });
+  Object.keys(newNotes).forEach((key) => {
+    if (
+      !(newList || []).includes(key) &&
+      (!newNotes[key] || !newNotes[key].trim())
+    ) {
+      delete newNotes[key];
+    }
+  });
+  tagNotes.value = newNotes;
 });
-
-
-const userPrompt = ref('');
-const selectedTags = ref([]);
-const aiResult = ref(null);
-const activeScoreTab = ref('score');
-const showRecordsDialog = ref(false);
-const tagNotes = ref({});
-const modalityOptions = ['文本', '音频', '视频', '多模态'];
-const getRandomModality = () =>
-  modalityOptions[Math.floor(Math.random() * modalityOptions.length)];
-const currentModality = ref(getRandomModality());
-const learningFocusOptions = [
-  '掌握如何清晰地下达单一、明确的指令',
-  '学会在一个提示词中组合多个任务，并加入条件约束',
-  '掌握思维链、种子词等高级技巧，并学会通过对话迭代优化结果'
-];
-const getRandomLearningFocus = () =>
-  learningFocusOptions[Math.floor(Math.random() * learningFocusOptions.length)];
-const promptTemplateGenerators = [
-  (focus) =>
-    `你是一名提示词教练，请为初级 AI 写手设计一个训练任务，核心目标是“${focus}”。要求在提示词中明确角色、输入要素、输出格式和评估标准，并给出至少 2 条约束条件。`,
-  (focus) =>
-    `请扮演资深产品经理，整理一段提示词，帮助团队在项目中${focus}。提示词需说明背景、拆解执行步骤、设置失败兜底方案，并提供可迭代的追问策略。`,
-  (focus) =>
-    `围绕“${focus}”编写一个多阶段提示词：第一阶段明确场景与角色，第二阶段拆解行动步骤，第三阶段设定反思问题和下一轮优化指令。`
-];
-const generatePromptFromFocus = (focus) => {
-  const generator =
-    promptTemplateGenerators[Math.floor(Math.random() * promptTemplateGenerators.length)];
-  return generator(focus);
-};
-const currentLearningFocus = ref(getRandomLearningFocus());
-const currentPrompt = ref(generatePromptFromFocus(currentLearningFocus.value));
-
-const modelOptions = [
-  {
-    label: 'Deepseek-v3-0324',
-    value: 'deepseek-v3-0324',
-    description: 'deepseek-v3-0324',
-    badge: 'DS'
-  },
-  {
-    label: 'doubao-1.5-thinking-vision-pro-32k-250428',
-    value: 'doubao-1.5-thinking-vision-pro-32k-250428',
-    description: 'doubao-1.5-thinking-vision-pro-32k-250428',
-    badge: 'DB'
-  },
-  {
-    label: 'doubao-1.5-pro-32k-character-250228',
-    value: 'doubao-1.5-pro-32k-character-250228',
-    description: 'doubao-1.5-pro-32k-character-250228',
-    badge: 'DB'
-  },
-  {
-    label: 'doubao-1.5-thinking-pro-32k-250415',
-    value: 'doubao-1.5-thinking-pro-32k-250415',
-    description: 'doubao-1.5-thinking-pro-32k-250415',
-    badge: 'DB'
-  },
-  {
-    label: 'doubao-1.5-vision-pro-32k-250328',
-    value: 'doubao-1.5-vision-pro-32k-250328',
-    description: 'doubao-1.5-vision-pro-32k-250328',
-    badge: 'DB'
-  },
-  {
-    label: 'doubao-seed-1.6-thinking-250715',
-    value: 'doubao-seed-1.6-thinking-250715',
-    description: 'doubao-seed-1.6-thinking-250715',
-    badge: 'DB'
-  }
-];
-
-const selectedModels = ref([modelOptions[0].value]);
-
-const modelCopyMap = {
-  'deepseek-v3-0324': {
-    prefix: 'Deepseek-v3-0324 解析：',
-    userPrefix: '基于 Deepseek-v3-0324 的修订：'
-  },
-  'doubao-1.5-thinking-vision-pro-32k-250428': {
-    prefix: '豆包 Thinking Vision Pro 强调多模态：',
-    userPrefix: '按照 Vision Pro 的视角，我的修订为：'
-  },
-  'doubao-1.5-pro-32k-character-250228': {
-    prefix: '豆包 Character 模式建议：',
-    userPrefix: '结合 Character 语气输出：'
-  },
-  'doubao-1.5-thinking-pro-32k-250415': {
-    prefix: '豆包 Thinking Pro 的链路推理：',
-    userPrefix: '依照 Thinking Pro 调性的回答：'
-  },
-  'doubao-1.5-vision-pro-32k-250328': {
-    prefix: '豆包 Vision Pro 的可视化指引：',
-    userPrefix: '以 Vision Pro 的多模态视角，我的修订：'
-  },
-  'doubao-seed-1.6-thinking-250715': {
-    prefix: '豆包 Seed 1.6 前沿策略：',
-    userPrefix: 'Seed 1.6 思考后的个人版本：'
-  }
-};
-
-const selectedModelsMeta = computed(() =>
-  selectedModels.value.map(value => modelOptions.find(item => item.value === value)).filter(Boolean)
-);
-
-const modelizeText = (base, type, modelValue) => {
-  if (!base) return '暂无内容';
-  const meta = modelCopyMap[modelValue] || {
-    prefix: '模型建议：',
-    userPrefix: '我的修订：'
-  };
-  const prefix = type === 'reference' ? meta.prefix : meta.userPrefix;
-  return `${prefix}${base}`;
-};
-
-const toggleModelSelection = (modelValue) => {
-  const index = selectedModels.value.indexOf(modelValue);
-  if (index > -1) {
-    selectedModels.value.splice(index, 1);
-  } else {
-    selectedModels.value.push(modelValue);
-  }
-};
-
-const challengePool = [
-  {
-    title: '人工智能可信实践报道',
-    description: '请围绕“人工智能在教育领域的可信实践”撰写一篇 800 字以内的文章，需要向中学教师传达落地价值与风险应对策略。',
-    prompt: '写一篇关于人工智能的文章',
-    difficulty: '中等',
-    difficultyTag: 'warning',
-    mode: '错题巩固',
-    category: '题目信息',
-    tags: [
-      { label: '明确度', description: '指令过于宽泛', type: 'error' },
-      { label: '约束性', description: '无结构/字数限制', type: 'warning' },
-      { label: '引导性', description: '缺少角色设定', type: 'info' },
-      { label: '受众聚焦', description: '没有点明目标读者', type: 'info' },
-      { label: '结构提示', description: '缺少段落/步骤拆解', type: 'warning' },
-      { label: '评估标准', description: '未定义输出评价方式', type: 'error' }
-    ],
-    referenceAnswer:
-      '你是一名科技商业记者，请撰写一篇 800 字以内的文章，主题为“人工智能在教育领域的可信实践”。结构分为导语、优势、风险、落地建议三个部分，并在结尾给出 2 条可执行建议。',
-    optimization: {
-      description: '在题目中明确目标读者、文章结构和写作风格，降低模型理解成本。',
-      points: [
-        '说明文章角度：行业分析 / 案例报道 / 教育科普',
-        '限定输出结构：引言 - 主体 - 结论',
-        '加入评价指标：原创性、可读性、数据引用'
-      ]
-    },
-    problemReason: '提示词缺乏对“人工智能”范围的限定，模型难以聚焦重点。',
-    feedback: '结构完整度一般，可在导语中强调具体场景并量化落地指标。',
-    referenceResponse:
-      '导语概述人工智能进入教育课堂的背景，并引用 1-2 个真实案例说明可信实践价值；优势段落强调教师赋能、学习分析、风控手段；风险段落提示数据安全与偏见问题；落地建议则列出试点流程、评估清单与家校沟通策略，最后给出“成立跨学科评审小组”“建立课堂数据脱敏流程”两条行动建议。'
-  },
-  {
-    title: '多模态课堂互动方案',
-    description: '围绕“多模态课堂互动”设计一段提示词，目标是帮助助教 AI 生成结构化教学脚本并兼顾互动环节。',
-    prompt: '写一份课堂互动方案',
-    difficulty: '挑战',
-    difficultyTag: 'danger',
-    mode: '场景演练',
-    category: '挑战题目',
-    context: [
-      { label: '输出类型', value: '教学脚本 · 6 步' },
-      { label: '目标读者', value: '助教 AI / 课堂主持人' },
-      { label: '写作目标', value: '突出互动节奏与反馈追踪' }
-    ],
-    tags: [
-      { label: '角色定位', description: '缺少主持者身份', type: 'info' },
-      { label: '结构性', description: '互动步骤未拆解', type: 'warning' },
-      { label: '评估性', description: '没有反馈标准', type: 'error' },
-      { label: '模态指令', description: '未指定文字/图片等模态', type: 'warning' },
-      { label: '互动节奏', description: '节奏层次不清晰', type: 'info' },
-      { label: '资源约束', description: '缺少时间/物料限制', type: 'error' }
-    ],
-    referenceAnswer:
-      '你是 STEAM 教研组的助教 AI，请为初二科学课设计一个 6 步多模态互动脚本，主题为“气压实验”。每一步需包含讲解方式（文字/图片/视频）、互动问题、学生输出要求与评价指标，最后总结 2 条追踪建议。',
-    optimization: {
-      description: '通过拆分互动节奏、指定模态类型与追踪方式，使模型更懂场景节奏。',
-      points: ['限定课堂步数与模态搭配', '为每一步添加互动检查点', '指定反馈收集与评估指标']
-    },
-    problemReason: '提示词忽略了互动节奏和反馈闭环，模型难以生成可执行脚本。',
-    feedback: '互动点存在但缺乏模态分工，可在每步里标注素材形态与输出格式。',
-    referenceResponse:
-      '脚本按“引入-探索-实验-讨论-巩固-延伸”六步展开，每一步注明主持人语气、所需模态素材（示意图/短视频/实物投影）、互动提问与学生产出形式，并列出即时反馈方式。结尾补充两条追踪建议：课后使用 Pad 收集实验日志、下一节课依据日志调换分组以强化协作。'
-  }
-];
-
-const buildResponseFromPrompt = (promptText) => {
-  const compactText = (promptText || '').replace(/\s+/g, ' ').trim();
-  if (!compactText) {
-    return '请先完善提示词内容，系统才能生成对应的示例回答。';
-  }
-  const preview = compactText.length > 60 ? `${compactText.slice(0, 60)}...` : compactText;
-  return `基于提示词“${preview}”，示例回答将按照角色定位、执行步骤与评估指标展开，总结关键产出并附上下一轮迭代建议。`;
-};
-
-const tagOptions = ['明确性', '约束性', '引导性'];
-
-const currentChallengeIndex = ref(0);
-const currentChallenge = computed(() => challengePool[currentChallengeIndex.value]);
-const issueTags = computed(() => tagOptions.map((label) => ({ label })));
-const canSubmit = computed(
-  () => selectedTags.value.length > 0 && userPrompt.value.trim().length > 0
-);
-
-const metrics = {
-  avgScore: 82,
-  highScore: 1
-};
-
-const records = [
-  {
-    score: 88,
-    title: '你是一名专家的文案撰写助手...',
-    tag: '明确度',
-    tagType: 'danger',
-    time: '2 小时前'
-  },
-  {
-    score: 75,
-    title: '请帮我写一篇关于...',
-    tag: '引导性',
-    tagType: 'info',
-    time: '昨天'
-  }
-];
-
-const refreshLearningFocus = () => {
-  currentLearningFocus.value = getRandomLearningFocus();
-  currentPrompt.value = generatePromptFromFocus(currentLearningFocus.value);
-};
-
-const resetSession = () => {
-  selectedTags.value = [];
-  userPrompt.value = '';
-  aiResult.value = null;
-  tagNotes.value = {};
-  currentModality.value = getRandomModality();
-  selectedModels.value = [modelOptions[0].value];
-  refreshLearningFocus();
-};
-
-const handleChangeChallenge = () => {
-  let nextIndex = Math.floor(Math.random() * challengePool.length);
-  if (nextIndex === currentChallengeIndex.value) {
-    nextIndex = (nextIndex + 1) % challengePool.length;
-  }
-  currentChallengeIndex.value = nextIndex;
-};
-
-const handleTagCheckChange = (label) => {
-  if (selectedTags.value.includes(label)) {
-    // 勾选时，如果没有内容则初始化空字符串
-    if (tagNotes.value[label] === undefined) {
-      tagNotes.value = { ...tagNotes.value, [label]: '' };
-    }
-  } else {
-    // 取消勾选时，如果内容为空则删除
-    if (!tagNotes.value[label] || !tagNotes.value[label].trim()) {
-      const newTagNotes = { ...tagNotes.value };
-      delete newTagNotes[label];
-      tagNotes.value = newTagNotes;
-    }
-  }
-};
-
-// 保留原方法以防其他地方调用
-const handleTagClick = async (label) => {
-  try {
-    const { value } = await ElMessageBox.prompt('请输入该标签对应的问题描述', '填写标签内容', {
-      confirmButtonText: '保存',
-      cancelButtonText: '取消',
-      inputValue: tagNotes.value[label] || '',
-      inputValidator: (val) => (val && val.trim().length ? true : '内容不能为空')
-    });
-
-    const note = value.trim();
-    tagNotes.value = { ...tagNotes.value, [label]: note };
-    if (!selectedTags.value.includes(label)) {
-      selectedTags.value = [...selectedTags.value, label];
-    }
-  } catch (error) {
-    if (!tagNotes.value[label]) {
-      selectedTags.value = selectedTags.value.filter((item) => item !== label);
-    }
-  }
-};
-
-const handleSubmit = () => {
-  if (!canSubmit.value) {
-    ElMessage.warning('请选择题目标签并完善修正内容');
+// 保存评分
+const saveScore = async (scoreData) => {
+  const scoreDataObj = scoreData ? JSON.parse(scoreData) : null;
+  if (!scoreDataObj || typeof scoreDataObj.score !== "number") {
+    ElMessage.error("AI评分结果异常，请稍后重试");
+    submitLoading.value = false;
     return;
   }
-  const score = Math.floor(80 + Math.random() * 15);
-  activeScoreTab.value = 'score';
-  aiResult.value = {
-    score,
-    comment: score > 90 ? '表现优秀' : '有提升空间',
-    feedback: currentChallenge.value.feedback,
-    referenceAnswer: currentChallenge.value.referenceAnswer,
-    optimization: currentChallenge.value.optimization,
-    problemReason: currentChallenge.value.problemReason,
-    referenceResponse: currentChallenge.value.referenceResponse || '暂无示例回答。',
-    userResponse: buildResponseFromPrompt(userPrompt.value)
+  const promptContent = {
+    prompt: userPrompt.value,
+    tags: selectedTags.value.map((tag) => ({
+      label: tag,
+      note: tagNotes.value[tag] || "",
+    })),
   };
-  ElMessage.success('已完成评分，查看右侧建议');
-};
+  const result = await qstApi.aiPromptTrainSave({
+    promptAnswer: curQstData.value?.prompts || "",
+    promptContent: JSON.stringify(promptContent),
+    promptScore: scoreDataObj.score,
+    promptScoreContent: scoreData,
+    promptTitle: curQstData.value?.questionTitle || "",
+    questionId: curQstData.value?.id || "",
+    type: 0,
+    "id": aiResult.value?.id || '',
+  });
+  if (result.code !== 0) {
+    ElMessage.error(result.msg || "保存评分失败，请稍后重试");
+    return;
+  }
 
+  submitLoading.value = false;
+  aiResult.value = {
+    score: scoreDataObj.score,
+    scoreLevel:
+      scoreRange.find(
+        (range) =>
+          scoreDataObj.score >= range.min && scoreDataObj.score <= range.max
+      )?.label || "",
+    // scoreDesc: scoreDataObj.score_description || "",
+    scoreDesc:
+      scoreRange.find(
+        (range) =>
+          scoreDataObj.score >= range.min && scoreDataObj.score <= range.max
+      )?.description || "",
+    optimizationDesc: scoreDataObj.optimization_tips || "",
+    problemReason: scoreDataObj.problem_reason || "",
+    referenceAnswer: curQstData.value?.prompts || "",
+    promptReply: curQstData.value?.promptReply || null,
+  };
+  getList();
+};
+// 提交评分-ai
+const AIScoreFn = async (inputs) => {
+  const params = {
+    inputs: inputs,
+    response_mode: "blocking",
+    user: `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
+    extend: {
+      agentCode: "3prompttishicixunliantijiaopingfen",
+    },
+  };
+
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sync/botSyncWorkflows`;
+
+  axios.request({
+    url: url,
+    method: "POST",
+    data: params,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${authStore.token || ""}`,
+    },
+  }).then((response) => {
+    const resData = response.data;
+    const resultData = resData.data?.outputs?.result || null;
+    saveScore(resultData);
+  }).catch((error) => {
+    console.error("AI评分请求错误：", error);
+    ElMessage.error("AI评分请求异常，请稍后重试");
+    submitLoading.value = false;
+  });
+};
+// 提交处理
+const handleSubmit = () => {
+  if (!canSubmit.value) {
+    ElMessage.warning("请选择题目标签并完善修正内容");
+    return;
+  }
+  const other = {};
+  selectedTags.value.forEach((tag) => {
+    const note = tagNotes.value[tag] || "";
+    if (tag === "明确性") {
+      other.definition = note;
+    } else if (tag === "约束性") {
+      other.constraint = note;
+    } else if (tag === "引导性") {
+      other.guide = note;
+    }
+  });
+
+  // selectedTags有选中对应的tagNotes必填，提示
+  if (
+    selectedTags.value.some((tag) => {
+      const note = tagNotes.value[tag] || "";
+      return !note || !note.trim();
+    })
+  ) {
+    ElMessage.warning("请完善所选标签对应的问题描述");
+    return;
+  }
+
+  submitLoading.value = true;
+
+  if(aiResult.value?.id){
+    saveScore(aiResult.value.promptScoreContent);
+    return;
+  }
+
+  AIScoreFn({
+    prompt: userPrompt.value,
+    answer: curQstData.value?.prompts || "",
+    ...other,
+  });
+};
+// 查看训练记录
 const viewTrainingRecords = () => {
   showRecordsDialog.value = true;
 };
+// 查看具体评分记录
+const handleScoreClick = (item) => {
+  console.log("查看评分记录：", item);
+  const scoreDataObj = item.promptScoreContent
+    ? JSON.parse(item.promptScoreContent)
+    : null;
+  const promptContentObj = item.promptContent
+    ? JSON.parse(item.promptContent)
+    : null;
+  aiResult.value = {
+    score: item.promptScore,
+    scoreLevel:
+      scoreRange.find(
+        (range) =>
+          item.promptScore >= range.min && item.promptScore <= range.max
+      )?.label || "",
+    // scoreDesc: scoreDataObj?.score_description || "",
+    scoreDesc:
+      scoreRange.find(
+        (range) =>
+          item.promptScore >= range.min && item.promptScore <= range.max
+      )?.description || "",
+    optimizationDesc: scoreDataObj?.optimization_tips || "",
+    problemReason: scoreDataObj?.problem_reason || "",
+    referenceAnswer: item.promptAnswer || "",
+    id: item.id,
+    promptScoreContent: item.promptScoreContent || "",
+    promptReply: item.promptReply || null,
+  };
+  if(!item.promptReply){
+    curModelReply.value = [];
+    curModel.value = [];
+  }else{
+    curModelReply.value = JSON.parse(item.promptReply || '[]') || [];
+    curModel.value = curModelReply.value.map((modelItem) => modelItem.model);
+  }
+  userPrompt.value = promptContentObj.prompt || "";
+  selectedTags.value = (promptContentObj.tags || []).map((tag) => tag.label);
+  if (selectedTags.value.length > 0) {
+    const newNotes = {};
+    (promptContentObj.tags || []).forEach((tag) => {
+      if (selectedTags.value.includes(tag.label)) {
+        newNotes[tag.label] = tag.note || "";
+      }
+    });
+    tagNotes.value = newNotes;
+  } else {
+    tagNotes.value = {};
+  }
+  showRecordsDialog.value = false;
+};
+// 重置当前会话
+const handleReset = () => {
+  userPrompt.value = "";
+  selectedTags.value = [];
+  tagNotes.value = {};
+  aiResult.value = null;
+};
+// 模型对话调用
+const promptFn = async (model, str, promptRef, loadingRef) => {
+  const params = {
+    "extend": {
+      "agentCode": "promp-zpzl-sx-chat"
+    },
+    "conversation_id": "",
+    "inputs": {
+      // "internet": "false",
+      "model": model,
+      // "file": "",
+      // "note": "",
+      // "kb_id": "",
+      // "kb_key": "",
+      // "extend": "[]"
+    },
+    "query": str,
+    "user": `${authStore.userInfo?.userId}_${authStore.spaceid}` || '',
+    // "files": [],
+    "response_mode": "streaming",
+  };
 
-watch(currentChallengeIndex, () => {
-  resetSession();
+  const url = `${import.meta.env.VITE_APP_YCYT_API}/api-ai/bot/sse/botSSEChatMessages`;
+  // 重置目标 refs（清空内容并标记 loading）
+  if (promptRef && typeof promptRef === 'object' && 'value' in promptRef) promptRef.value = '';
+  if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = true;
+
+  try {
+    await fetchSSE(
+      url,
+      {
+        ...params,
+        onStart: () => {
+          console.log('started', params.inputs?.model);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = true; } catch (e) {}
+        },
+        onChunk: (chunk, parsed) => {
+          if (!chunk) return;
+          try {
+            const wasEmpty = !(promptRef && promptRef.value && promptRef.value.trim());
+            if (promptRef && typeof promptRef === 'object' && 'value' in promptRef) {
+              promptRef.value += chunk;
+            } else if (typeof promptRef === 'function') {
+              // 如果传入的是函数 ref，则回退处理
+              promptRef(chunk);
+            } else {
+              console.warn('promptRef is not writable', promptRef);
+            }
+            if (wasEmpty && loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) {
+              loadingRef.value = false;
+            }
+          } catch (e) {
+            console.error('onChunk error', e);
+          }
+          // 每次追加后滚动到容器底部，确保最新内容可见
+          scrollComparisonToBottom();
+        },
+        onFinish: () => {
+          console.log('finished', params.inputs?.model);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false; } catch (e) {}
+        },
+        onError: (e) => {
+          console.error('fetchSSE error', e);
+          try { if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false; } catch (err) {}
+        },
+      },
+    );
+  } catch (e) {
+    console.error(e);
+    if (loadingRef && typeof loadingRef === 'object' && 'value' in loadingRef) loadingRef.value = false;
+  }
+}
+// 获取模型回答
+const getModelReply = async (modelValues) => {
+  // 为每个 model 创建并发任务，等待所有 promptFn 完成后再返回
+  const tasks = modelValues.map(async (model) => {
+    const existing = curModelReply.value.find((item) => item.model === model);
+    if (existing) return;
+
+    const modelReplyObj = {
+      model: model,
+      aiReply: ref(''),
+      aiReplyLoading: ref(true),
+      myReply: ref(''),
+      myReplyLoading: ref(true),
+    };
+    curModelReply.value.push(modelReplyObj);
+    // 确保DOM更新，以便显示骨架/加载
+    await nextTick();
+
+    // 同时触发参考答案和我的修正回答，请求并行执行
+    await Promise.all([
+      promptFn(
+        model,
+        aiResult.value?.referenceAnswer || '',
+        modelReplyObj.aiReply,
+        modelReplyObj.aiReplyLoading
+      ),
+      promptFn(
+        model,
+        userPrompt.value,
+        modelReplyObj.myReply,
+        modelReplyObj.myReplyLoading
+      ),
+    ]);
+  });
+
+  await Promise.all(tasks);
+  return curModelReply.value;
+};
+
+// 保存模型回答结果
+const saveModelReplies = async () => {
+  console.log("保存模型回答结果：", curModelReply.value);
+  const promptReply = JSON.stringify(curModelReply.value)
+  const params = {
+    questionId: curQstData.value?.id || "",
+    type: 0,
+    "id": aiResult.value?.id || '',
+    promptReply: promptReply,
+  }
+  const result = await qstApi.aiPromptTrainSave(params);
+  if (result.code !== 0) {
+    ElMessage.error(result.msg || "保存回答失败，请稍后重试");
+    return;
+  }
+  aiResult.value.promptReply = promptReply
+  getList();
+}
+
+
+watch(
+  () => curModel.value,
+  async (newVal) => {
+    // 如果是历史记录回显导致的变更，则跳过
+    if (aiResult.value?.promptReply) {
+      return;
+    }
+    console.log("当前选择的模型：", newVal);
+    curModelReply.value = [];
+    if (!newVal || newVal.length === 0) {
+      return;
+    }
+    // 模型变更时获取对应回答，等待完成后保存结果
+    try {
+      await getModelReply(newVal);
+      await saveModelReplies();
+    } catch (e) {
+      console.error('getModelReply/saveModelReplies error', e);
+    }
+  }
+);
+
+onMounted(async () => {
+  await getQst();
+  // await getQstById(2);
 });
 </script>
 
 <style scoped>
 .prompt-training-lab {
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: auto;
   gap: 24px;
   min-height: 100%;
   padding: 24px;
+}
+
+.prompt-training-lab::-webkit-scrollbar-thumb,
+.prompt-training-lab::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .page-header {
@@ -732,20 +844,9 @@ watch(currentChallengeIndex, () => {
   color: #2b3a60;
 }
 
-.record-link {
-  font-weight: 600;
-  background: #ffffff;
-  color: #2f4bad;
-  border: none;
-  box-shadow: 0 10px 20px rgba(47, 75, 173, 0.15);
-}
-
-.record-link:hover {
-  color: #1f3290;
-  box-shadow: 0 12px 24px rgba(31, 50, 144, 0.2);
-}
-
 .training-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 20px;
@@ -755,11 +856,20 @@ watch(currentChallengeIndex, () => {
 .panel {
   background: #fff;
   border-radius: 20px;
-  padding: 24px;
+  padding: 16px;
   box-shadow: 0 8px 24px rgba(43, 58, 96, 0.08);
   display: flex;
   flex-direction: column;
   gap: 16px;
+  height: 100%;
+  overflow: auto;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+.panel:hover::-webkit-scrollbar-thumb {
+  background: rgba(95, 121, 255, 0.38);
 }
 
 .panel-header {
@@ -767,6 +877,7 @@ watch(currentChallengeIndex, () => {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  position: relative;
 }
 
 .challenge-header {
@@ -778,7 +889,6 @@ watch(currentChallengeIndex, () => {
   border-radius: 16px;
   padding: 16px;
   border: 1px solid #e2e8ff;
-  margin-bottom: 16px;
 }
 
 .challenge-header-top {
@@ -787,6 +897,7 @@ watch(currentChallengeIndex, () => {
   align-items: center;
   width: 100%;
   margin-bottom: 12px;
+  gap: 12px;
 }
 
 .challenge-title {
@@ -794,6 +905,9 @@ watch(currentChallengeIndex, () => {
   font-size: 16px;
   font-weight: 600;
   color: #2b3a60;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .change-challenge-btn {
@@ -813,17 +927,21 @@ watch(currentChallengeIndex, () => {
   line-height: 1.5;
 }
 
+.challenge-description .prompt-content {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  line-clamp: 4;
+  box-orient: vertical;
+}
+
 .challenge-prompt {
   margin-top: 16px;
 }
 
-.challenge-prompt .prompt-label {
-  font-size: 13px;
-  color: #7a8db7;
-  margin-bottom: 4px;
-}
-
-.challenge-prompt p {
+.challenge-prompt .prompt-content {
   margin: 0;
   color: #424e78;
   font-size: 16px;
@@ -836,11 +954,38 @@ watch(currentChallengeIndex, () => {
   color: #8a97b8;
 }
 
+.panel-caption .require_icon {
+  color: #ff5e5e;
+  margin-right: 4px;
+}
+
 .panel-header h3 {
   margin: 4px 0 0;
   font-size: 20px;
   font-weight: 600;
   color: #2b3a60;
+}
+
+.panel-header .el-tag {
+  position: absolute;
+  right: 4px;
+  top: 16px;
+}
+
+.panel-header .reset_btn {
+  position: absolute;
+  right: 4px;
+  bottom: 24px;
+  border: 1px solid #9c9c9c;
+  border-radius: 4px;
+  padding: 2px 8px;
+  color: #333;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.panel-header .reset_btn:hover {
+  background: #f0f4ff;
 }
 
 .panel-title {
@@ -875,6 +1020,7 @@ watch(currentChallengeIndex, () => {
 .prompt-label {
   font-size: 13px;
   color: #7a8db7;
+  margin-bottom: 8px;
 }
 
 .challenge-info {
@@ -907,6 +1053,7 @@ watch(currentChallengeIndex, () => {
   flex-wrap: wrap;
   gap: 16px;
   flex-direction: column;
+  margin-top: 8px;
 }
 
 .issue-tag-item {
@@ -999,15 +1146,23 @@ watch(currentChallengeIndex, () => {
 
 .score-result {
   display: flex;
-  gap: 20px;
+  flex-direction: column;
   align-items: center;
 }
 
 .score-heading {
+  width: 100%;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
+}
+
+.score_wrap {
+  width: 100%;
+  display: flex;
+  padding: 0 24px;
+  gap: 16px;
 }
 
 .score-tabs {
@@ -1046,8 +1201,13 @@ watch(currentChallengeIndex, () => {
   color: #4a6bb8;
 }
 
+.score-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .score-detail {
-  margin: 6px 0 0;
   color: #4b577c;
 }
 
@@ -1121,9 +1281,8 @@ watch(currentChallengeIndex, () => {
   color: #5c6b92;
 }
 
-
 .model-selector-wrapper {
-  margin-bottom: 16px;
+  margin: 16px 0;
 }
 
 .model-selector-dropdown {
@@ -1242,6 +1401,9 @@ watch(currentChallengeIndex, () => {
 
 .model-response-group {
   margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .model-response-group:last-child {
@@ -1252,7 +1414,6 @@ watch(currentChallengeIndex, () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid #e3e9fb;
 }
@@ -1273,6 +1434,17 @@ watch(currentChallengeIndex, () => {
 
 .model-group-info {
   flex: 1;
+  background: rgba(108, 51, 214, 0.1);
+  height: 40px;
+  border-radius: 20px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-group-info img {
+  height: 20px;
 }
 
 .model-group-name {
@@ -1318,6 +1490,38 @@ watch(currentChallengeIndex, () => {
   white-space: pre-line;
 }
 
+.model_reply {
+  margin-top: 8px;
+}
+
+.model_reply .reply-content {
+  height: 300px;
+  border-radius: 8px;
+  border: 1px solid #eef2ff;
+  display: flex;
+  flex-direction: column;
+}
+
+.model_reply .reply-skel {
+  width: 100%;
+  height: 300px;
+  background: linear-gradient(90deg, #f5f7ff, #eef4ff);
+  border-radius: 8px;
+}
+
+.stream-debug {
+  margin-top: 8px;
+  max-height: 140px;
+  overflow: auto;
+  background: #f6f8ff;
+  border: 1px dashed #e6edff;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #2b3a60;
+  white-space: pre-wrap;
+}
+
 .score-placeholder {
   color: #8a97b8;
 }
@@ -1348,6 +1552,14 @@ watch(currentChallengeIndex, () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin-top: 16px;
+}
+
+.no-records {
+  text-align: center;
+  color: #8a97b8;
+  font-size: 14px;
+  padding: 40px 20px;
 }
 
 .record-item {
@@ -1360,13 +1572,17 @@ watch(currentChallengeIndex, () => {
   border: 1px solid #e3e8fb;
 }
 
+.record-item:hover {
+  background: #f0f4ff;
+  cursor: pointer;
+}
+
 .record-score {
   font-weight: 600;
   color: #4a6bb8;
 }
 
 .record-detail p {
-  margin: 0 0 6px;
   color: #4b577c;
 }
 

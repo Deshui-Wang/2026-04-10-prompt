@@ -27,9 +27,10 @@
       </div>
       <el-input
         v-model="searchKeyword"
-        placeholder="搜索提示词..."
+        placeholder="搜索提示词内容"
         class="search-input"
         clearable
+        @input="getList"
       >
         <template #prefix>
           <el-icon><Search /></el-icon>
@@ -47,16 +48,6 @@
           <div class="status-tags">
             <span class="category-pill">{{ filterFields(asset.classification, 'classification') }}</span>
           </div>
-          <el-dropdown @click.stop>
-            <span class="more-anchor">
-              <el-icon><MoreFilled /></el-icon>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>查看详情</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
         </div>
 
         <h3 class="asset-title">{{ asset.promptTitle }}</h3>
@@ -64,6 +55,10 @@
 
         <div class="asset-meta">
           <span>{{ formatDisplayTime(asset.createTime) }}</span>
+          <div>
+            <el-button type="text" @click="handlePreview(asset)">详情</el-button>
+            <el-button type="text" @click="handleDel(asset)">删除</el-button>
+          </div>
         </div>
 
       </article>
@@ -71,26 +66,54 @@
 
     <section v-else class="asset-table">
       <div class="table-header">
-        <span>名称</span>
-        <span>分类</span>
-        <span>状态</span>
-        <span>创建者</span>
-        <span>更新时间</span>
+        <span>提示词标题</span>
+        <span>提示词内容</span>
+        <span>类型</span>
+        <span>创建时间</span>
+        <span>操作</span>
       </div>
       <div v-for="asset in assetsList" :key="asset.id" class="table-row">
-        <div>
-          <p class="row-title">{{ asset.title }}</p>
-          <p class="row-desc">{{ asset.description }}</p>
-        </div>
-        <span class="category-pill">{{ asset.categoryLabel }}</span>
-        <span class="status-pill inline" :class="asset.status">
-          {{ asset.status === 'published' ? '已发布' : '草稿' }}
+        <span>{{ asset.promptTitle }}</span>
+        <span>{{ asset.promptContent }}</span>
+        <span>{{ filterFields(asset.classification, 'classification') }}</span>
+        <span>{{ formatDisplayTime(asset.createTime) }}</span>
+        <span>
+          <el-button type="text" @click="handlePreview(asset)">详情</el-button>
+          <el-button type="text" @click="handleDel(asset)">删除</el-button>
         </span>
-        <span>{{ asset.author }}</span>
-        <span>{{ asset.publishedAt }}</span>
       </div>
     </section>
 
+    <!-- 详情弹窗 -->
+    <el-dialog
+      v-model="detailDialogVisible"
+      title="提示词详情"
+      width="600px"
+      class="asset-detail-dialog"
+    >
+      <div class="detail-summary">
+        <div class="summary-item">
+          <p>提示词标题</p>
+          <strong>{{ selectedAsset.promptTitle }}</strong>
+        </div>
+        <div class="summary-item">
+          <p>提示词类型</p>
+          <strong>{{ filterFields(selectedAsset.classification, 'classification') }}</strong>
+        </div>
+        <div class="summary-item">
+          <p>创建时间</p>
+          <strong>{{ formatDisplayTime(selectedAsset.createTime) }}</strong>
+        </div>
+      </div>
+      <div class="detail-section">
+        <h4>提示词内容</h4>
+        <pre class="prompt-preview">{{ selectedAsset.promptContent }}</pre>
+      </div>
+      <div class="dialog-actions">
+        <el-button type="info" @click="detailDialogVisible = false">关闭</el-button>
+        <el-button type="primary" @click="copyText">复制提示词</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -100,11 +123,16 @@ import { Plus, Grid, List, Search, MoreFilled, View, Download, StarFilled } from
 import { ElMessage } from 'element-plus';
 import { useRouter } from 'vue-router';
 import { promptApi } from '@/api';
+import { formatDisplayTime, filterFields } from '@/utils/common';
+import { CopyUtils } from "@/utils/copyUtils.js";
+
 
 const router = useRouter();
-const viewMode = ref('grid');
+const viewMode = ref('list');
 const searchKeyword = ref('');
 const assetsList = ref([]);
+const detailDialogVisible = ref(false);
+const selectedAsset = ref({});
 
 const viewModes = [
   { label: '网格', value: 'grid', icon: Grid },
@@ -114,9 +142,10 @@ const viewModes = [
 // 获取列表
 const getList = async () => {
   const res = await promptApi.aiPromptAssetList({
-    type: 0,
+    type: 1,
     pageNum: 1,
-    pageSize: 10
+    pageSize: 999,
+    promptContent: searchKeyword.value,
   })
   assetsList.value = res.data;
 }
@@ -124,27 +153,28 @@ const getList = async () => {
 const goToWorkshop = () => {
   router.push({ path: '/home' });
 };
-// 过滤字段显示
-const filterFields = (val, field) => {
-  const mapping = {
-    classification: {
-      0: '文本',
-      1: '视觉',
-      2: '对话',
-    },
-    difficulty: {
-      1: '简单',
-      2: '中等',
-      3: '困难',
-    },
-  };
-  return mapping[field][val] || '未知';
+// 预览
+const handlePreview = (asset) => {
+  selectedAsset.value = asset;
+  detailDialogVisible.value = true;
 };
-// 格式化显示时间
-const formatDisplayTime = (date) => {
-  const target = typeof date === "string" ? new Date(date) : date;
-  return target.toLocaleString();
+// 删除
+const handleDel = (asset) => {
+  promptApi.aiPromptAssetDel([asset.id]).then((res)=>{
+    if(res.code !== 0){
+      ElMessage.error(res.msg || '删除失败');
+      return;
+    }
+    ElMessage.success('删除成功');
+    getList();
+  })
 };
+// 复制文本
+const copyText = ()=>{
+  CopyUtils.copyText(selectedAsset.value.promptContent).then(()=>{
+    ElMessage.success('复制成功')
+  })
+}
 
 onMounted(() => {
   getList();
@@ -437,7 +467,7 @@ onMounted(() => {
 .table-header,
 .table-row {
   display: grid;
-  grid-template-columns: 2.5fr 1fr 0.8fr 1fr 1fr;
+  grid-template-columns: 1.5fr 3fr 0.5fr 1fr 0.5fr;
   gap: 12px;
   align-items: center;
 }
@@ -454,6 +484,13 @@ onMounted(() => {
   padding: 14px 0;
   border-top: 1px solid #eff2fb;
   color: #1f2a44;
+}
+
+.table-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 8px;
 }
 
 .row-title {
@@ -567,26 +604,5 @@ onMounted(() => {
   filter: brightness(1.05);
 }
 
-@media (max-width: 1200px) {
-  .toolbar {
-    flex-wrap: wrap;
-  }
-
-  .filters {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .filter-item {
-    flex: 1;
-    min-width: 140px;
-  }
-
-  .table-header,
-  .table-row {
-    grid-template-columns: 2fr 1fr 1fr;
-    grid-template-rows: repeat(2, auto);
-  }
-}
 </style>
 
